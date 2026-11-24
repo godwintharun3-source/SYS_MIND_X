@@ -67,6 +67,28 @@ The `tools/` workspace contains developer-facing automation, gate verification s
 | `tools/detect_application_lifecycle.py` | Application installation, removal & lifecycle tracking, FSEvents mapping, historical reconstruction & packaging auditor | `python3 tools/detect_application_lifecycle.py --audit` |
 | `tools/detect_process_lifecycle.py` | Process start and exit tracking, PID reuse handling, Endpoint Security event mapping & packaging auditor | `python3 tools/detect_process_lifecycle.py --audit` |
 | `tools/detect_file_lifecycle.py` | File creation, modification & deletion tracking from monitored roots, privacy exclusion enforcement & packaging auditor | `python3 tools/detect_file_lifecycle.py --audit` |
+| `tools/detect_fact_provenance.py` | Digital-twin fact provenance metadata, cryptographic evidence verification, tier filtering & packaging auditor | `python3 tools/detect_fact_provenance.py --audit` |
+| `tools/detect_observation_scoring.py` | Observation confidence and source-quality scoring, penalty tracking, multi-sensor corroboration & packaging auditor | `python3 tools/detect_observation_scoring.py --audit` |
+| `tools/detect_hardware_os_queries.py` | Current and historical hardware and OS state queries, security posture, staleness tracking & packaging auditor | `python3 tools/detect_hardware_os_queries.py --audit` |
+| `tools/detect_app_process_queries.py` | Application-to-process relationship queries, multi-process trees, unassociated processes & packaging auditor | `python3 tools/detect_app_process_queries.py --audit` |
+| `tools/detect_file_app_queries.py` | File-to-application relationship queries, runtime mutations, footprint summaries & packaging auditor | `python3 tools/detect_file_app_queries.py --audit` |
+| `tools/detect_historical_timeline.py` | Historical timeline API, multi-dimensional filters, forensic incident windowing & packaging auditor | `python3 tools/detect_historical_timeline.py --audit` |
+| `tools/detect_database_retention.py` | Database retention policies, WAL checkpoint vacuum compaction, online hot backups & packaging auditor | `python3 tools/detect_database_retention.py --audit` |
+| `tools/detect_out_of_order_events.py` | Out-of-order & duplicate event handling, deduplication cache, state monotonicity & packaging auditor | `python3 tools/detect_out_of_order_events.py --audit` |
+| `tools/detect_missing_events.py` | Missing event detection, unobserved inception/termination reconciliation, sequence gaps & packaging auditor | `python3 tools/detect_missing_events.py --audit` |
+| `tools/benchmark_twin_performance.py` | Digital twin state-query and event-ingestion performance benchmarks & packaging auditor | `python3 tools/benchmark_twin_performance.py --audit` |
+| `tools/generate_twin_consistency_report.py` | Digital twin structural, relational, temporal, and cryptographic consistency reporting & packaging auditor | `python3 tools/generate_twin_consistency_report.py --audit` |
+| `tools/run_digital_twin.py` | Persistent macOS digital-twin Milestone 5 release CLI, coordinator & packaging auditor | `python3 tools/run_digital_twin.py --audit-milestone` |
+| `tools/detect_application_profile.py` | Application profile schema, ownership categories, non-surveillance boundary inspector & packaging auditor | `python3 tools/detect_application_profile.py --audit` |
+| `tools/detect_gui_applications.py` | GUI application inventory, bundle identifiers, package provenance & delta tracking inspector | `python3 tools/detect_gui_applications.py --audit` |
+| `tools/detect_cli_tools.py` | Command-line tool inventory, package provenance (Homebrew/Cargo/pipx) & architecture inspector | `python3 tools/detect_cli_tools.py --audit` |
+| `tools/detect_signing_evidence.py` | Application publisher, code signing, cdhash, entitlements & Gatekeeper notarization inspector | `python3 tools/detect_signing_evidence.py --audit` |
+| `tools/detect_version_tracking.py` | Application version tracking, downgrade anomaly auditing, update ownership governance & packaging auditor | `python3 tools/detect_version_tracking.py --audit` |
+| `tools/detect_application_directories.py` | Application bundle to installed files and support directory mapping, footprint estimation & packaging auditor | `python3 tools/detect_application_directories.py --audit` |
+| `tools/detect_process_associations.py` | Running process to known application profile association, role classification, ownership protection & packaging auditor | `python3 tools/detect_process_associations.py --audit` |
+| `tools/detect_application_dependencies.py` | Application declared and observed dependency mapping, Mach-O parser, ABI protection & packaging auditor | `python3 tools/detect_application_dependencies.py --audit` |
+| `tools/detect_resource_baselines.py` | Application empirical resource-use baselines, execution states, deviation evaluation & packaging auditor | `python3 tools/detect_resource_baselines.py --audit` |
+| `tools/detect_application_permissions.py` | Application permissions, declared entitlements, Info.plist privacy descriptions & packaging auditor | `python3 tools/detect_application_permissions.py --audit` |
 | `tools/migrate.py` | SQLite database migration & integrity auditor | `python3 tools/migrate.py status` |
 | `tools/test_runner.py` | Unified polyglot test orchestrator (Pytest, Cargo, Vitest) | `python3 tools/test_runner.py --all` |
 | `tools/lint.py` | AST zero-ambient-shell checker & multi-tier static linter | `python3 tools/lint.py` |

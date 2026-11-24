@@ -51,6 +51,10 @@ class TwinEntity:
     provenance_source: str = ""
     is_stale: bool = False
 
+    @property
+    def urn(self) -> str:
+        return self.entity_id
+
 
 @dataclass(frozen=True)
 class TwinRelationship:

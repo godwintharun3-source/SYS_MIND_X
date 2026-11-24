@@ -57,7 +57,7 @@ def test_migration_0012_up_and_down():
     conn = sqlite3.connect(":memory:")
     # First apply prior migrations 0001..0011
     migrations_dir = REPO_ROOT / "src/system_mind/database/migrations"
-    prior_files = sorted([f for f in migrations_dir.glob("*.sql") if not f.name.startswith("0012")])
+    prior_files = sorted([f for f in migrations_dir.glob("*.sql") if f.name < "0012"])
     for pf in prior_files:
         content = pf.read_text(encoding="utf-8")
         conn.executescript(content.split("-- DOWN")[0].replace("-- UP", ""))

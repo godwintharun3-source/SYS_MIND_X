@@ -306,19 +306,20 @@ def test_macos_gpu_detector_live_on_darwin() -> None:
         "MOCK_PLATFORM_ADAPTER",
     )
 
-    # In cloud virtual machine runners (e.g. GitHub Actions macos-latest VMs),
-    # there may be 0 physical GPUs/displays attached.
+    # In cloud virtual machine runners or headless/clamshell displays,
+    # there may be 0 physical displays attached.
     if report.total_gpu_count >= 1:
-        assert report.total_display_count >= 1
         gpu = report.gpus[0]
         assert len(gpu.name) > 0
-        assert len(gpu.displays) >= 1
-        disp = gpu.displays[0]
-        assert len(disp.name) > 0
 
-        if disp.anonymized_serial_hash:
-            assert disp.anonymized_serial_hash.startswith("sha256:")
-            assert len(disp.anonymized_serial_hash) == 23
+        if report.total_display_count >= 1:
+            assert len(gpu.displays) >= 1
+            disp = gpu.displays[0]
+            assert len(disp.name) > 0
+
+            if disp.anonymized_serial_hash:
+                assert disp.anonymized_serial_hash.startswith("sha256:")
+                assert len(disp.anonymized_serial_hash) == 23
 
 
 @pytest.mark.contract
