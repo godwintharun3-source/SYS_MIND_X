@@ -16,6 +16,13 @@ import type {
   DigitalTwinSummary,
   AuditRecordSummary,
   FileTrustState,
+  ApplicationProfileSummary,
+  ApplicationInventoryMetrics,
+  ApplicationProfileDetail,
+  ApplicationProfileQueryParams,
+  ApplicationProfileQueryResponse,
+  UsagePrivacyStateResponse,
+  UsagePrivacyUpdatePayload,
 } from "../types/api.ts";
 
 export class SystemMindApiClient {
@@ -227,6 +234,199 @@ export class SystemMindApiClient {
     } catch {
       return this.createOfflineErrorEnvelope(
         `Control plane daemon unreachable at ${this.baseUrl}. Audit ledger is OFFLINE.`
+      );
+    }
+  }
+
+  /**
+   * Parse an RFC 7807 / ApiResponse error envelope returned by the backend HTTP server when reachable.
+   */
+  private async parseHttpErrorEnvelope<T>(response: Response): Promise<ApiResponse<T>> {
+    try {
+      const body = (await response.json()) as Partial<ApiResponse<T>>;
+      if (body && body.status === "error" && body.error) {
+        return {
+          version: body.version || "1.0.0",
+          request_id: body.request_id || this.generateUuid(),
+          timestamp: body.timestamp || new Date().toISOString(),
+          status: "error",
+          error: body.error,
+          execution_duration_ms: body.execution_duration_ms ?? 0,
+        };
+      }
+    } catch {
+      // Fall through to structured HTTP error envelope below
+    }
+    const nowIso = new Date().toISOString();
+    return {
+      version: "1.0.0",
+      request_id: this.generateUuid(),
+      timestamp: nowIso,
+      status: "error",
+      error: {
+        code: response.status === 404 ? "E5001" : "E3002",
+        message: `Control plane daemon rejected request with HTTP ${response.status}`,
+        timestamp: nowIso,
+      },
+      execution_duration_ms: 0,
+    };
+  }
+
+  /**
+   * List application profile summaries with optional filters (Day 105/106).
+   */
+  async getApplicationProfiles(
+    params?: ApplicationProfileQueryParams
+  ): Promise<ApiResponse<ApplicationProfileQueryResponse>> {
+    const q = new URLSearchParams();
+    if (params?.device_id) q.set("device_id", params.device_id);
+    if (params?.ownership) q.set("ownership", params.ownership);
+    if (params?.category) q.set("category", params.category);
+    if (params?.purpose) q.set("purpose", params.purpose);
+    if (params?.signature_status) q.set("signature_status", params.signature_status);
+    if (params?.search) q.set("search", params.search);
+    if (params?.has_deviations_only) q.set("has_deviations_only", "1");
+    if (params?.protected_only) q.set("protected_only", "1");
+    if (params?.limit !== undefined) q.set("limit", String(params.limit));
+    if (params?.offset !== undefined) q.set("offset", String(params.offset));
+    if (params?.mock) q.set("mock", "1");
+
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    try {
+      const response = await fetch(`${this.baseUrl}/applications/profiles${qs}`, {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+      });
+      if (response.ok) {
+        return (await response.json()) as ApiResponse<ApplicationProfileQueryResponse>;
+      }
+      return await this.parseHttpErrorEnvelope<ApplicationProfileQueryResponse>(response);
+    } catch {
+      return this.createOfflineErrorEnvelope(
+        `Control plane daemon unreachable at ${this.baseUrl}. Application profiles are OFFLINE.`
+      );
+    }
+  }
+
+  /**
+   * Retrieve complete 360-degree application profile detail (Day 105/106).
+   */
+  async getApplicationProfileDetail(
+    idOrUrn: string,
+    options?: { device_id?: string; mock?: boolean }
+  ): Promise<ApiResponse<ApplicationProfileDetail>> {
+    const q = new URLSearchParams();
+    q.set("id", idOrUrn);
+    if (options?.device_id) q.set("device_id", options.device_id);
+    if (options?.mock) q.set("mock", "1");
+
+    try {
+      const response = await fetch(
+        `${this.baseUrl}/applications/profile?${q.toString()}`,
+        {
+          method: "GET",
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+      if (response.ok) {
+        return (await response.json()) as ApiResponse<ApplicationProfileDetail>;
+      }
+      return await this.parseHttpErrorEnvelope<ApplicationProfileDetail>(response);
+    } catch {
+      return this.createOfflineErrorEnvelope(
+        `Control plane daemon unreachable at ${this.baseUrl}. Application profile detail is OFFLINE.`
+      );
+    }
+  }
+
+  /**
+   * Retrieve global application inventory metrics (Day 105/106).
+   */
+  async getApplicationInventoryMetrics(options?: {
+    device_id?: string;
+    mock?: boolean;
+  }): Promise<ApiResponse<ApplicationInventoryMetrics>> {
+    const q = new URLSearchParams();
+    if (options?.device_id) q.set("device_id", options.device_id);
+    if (options?.mock) q.set("mock", "1");
+    const qs = q.toString() ? `?${q.toString()}` : "";
+
+    try {
+      const response = await fetch(`${this.baseUrl}/applications/summary${qs}`, {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+      });
+      if (response.ok) {
+        return (await response.json()) as ApiResponse<ApplicationInventoryMetrics>;
+      }
+      return await this.parseHttpErrorEnvelope<ApplicationInventoryMetrics>(response);
+    } catch {
+      return this.createOfflineErrorEnvelope(
+        `Control plane daemon unreachable at ${this.baseUrl}. Application inventory metrics are OFFLINE.`
+      );
+    }
+  }
+
+  /**
+   * Retrieve global and per-application usage metadata privacy controls (Day 107).
+   */
+  async getUsagePrivacy(options?: {
+    app_id?: string;
+    device_id?: string;
+    mock?: boolean;
+  }): Promise<ApiResponse<UsagePrivacyStateResponse>> {
+    const q = new URLSearchParams();
+    if (options?.app_id) q.set("app_id", options.app_id);
+    if (options?.device_id) q.set("device_id", options.device_id);
+    if (options?.mock) q.set("mock", "1");
+    const qs = q.toString() ? `?${q.toString()}` : "";
+
+    try {
+      const response = await fetch(`${this.baseUrl}/applications/privacy${qs}`, {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+      });
+      if (response.ok) {
+        return (await response.json()) as ApiResponse<UsagePrivacyStateResponse>;
+      }
+      return await this.parseHttpErrorEnvelope<UsagePrivacyStateResponse>(response);
+    } catch {
+      return this.createOfflineErrorEnvelope(
+        `Control plane daemon unreachable at ${this.baseUrl}. Usage privacy controls are OFFLINE.`
+      );
+    }
+  }
+
+  /**
+   * Update a global/per-app usage privacy policy or purge usage metadata with idempotency key (Day 107).
+   */
+  async updateUsagePrivacy(
+    payload: UsagePrivacyUpdatePayload,
+    options?: { mock?: boolean }
+  ): Promise<ApiResponse<Record<string, unknown>>> {
+    const idempotencyKey = this.generateUuid();
+    const requestEnvelope = this.createRequest(
+      payload.action === "purge_usage_metadata"
+        ? "applications.purge_usage_metadata"
+        : "applications.update_privacy_policy",
+      payload,
+      idempotencyKey
+    );
+    const qs = options?.mock ? "?mock=1" : "";
+
+    try {
+      const response = await fetch(`${this.baseUrl}/applications/privacy${qs}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestEnvelope),
+      });
+      if (response.ok) {
+        return (await response.json()) as ApiResponse<Record<string, unknown>>;
+      }
+      return await this.parseHttpErrorEnvelope<Record<string, unknown>>(response);
+    } catch {
+      return this.createOfflineErrorEnvelope(
+        `Cannot mutate usage privacy controls while control plane daemon at ${this.baseUrl} is OFFLINE.`
       );
     }
   }

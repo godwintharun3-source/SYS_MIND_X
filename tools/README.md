@@ -89,6 +89,21 @@ The `tools/` workspace contains developer-facing automation, gate verification s
 | `tools/detect_application_dependencies.py` | Application declared and observed dependency mapping, Mach-O parser, ABI protection & packaging auditor | `python3 tools/detect_application_dependencies.py --audit` |
 | `tools/detect_resource_baselines.py` | Application empirical resource-use baselines, execution states, deviation evaluation & packaging auditor | `python3 tools/detect_resource_baselines.py --audit` |
 | `tools/detect_application_permissions.py` | Application permissions, declared entitlements, Info.plist privacy descriptions & packaging auditor | `python3 tools/detect_application_permissions.py --audit` |
+| `tools/detect_application_purpose.py` | Application purpose classifications, multi-signal evidence labels & packaging auditor | `python3 tools/detect_application_purpose.py --audit` |
+| `tools/detect_application_tags.py` | User-approved application tags, workflow operational contexts & packaging auditor | `python3 tools/detect_application_tags.py --audit` |
+| `tools/detect_application_behaviour.py` | Application empirical behaviour baseline records, facets, lifecycle states & packaging auditor | `python3 tools/detect_application_behaviour.py --audit` |
+| `tools/detect_application_deviations.py` | Application behavioral deviations without disruptive blocking, anomaly scoring & packaging auditor | `python3 tools/detect_application_deviations.py --audit` |
+| `tools/detect_application_profile_detail.py` | Unified 360-degree application profile detail API, inventory overview, metrics & packaging auditor | `python3 tools/detect_application_profile_detail.py --audit` |
+| `tools/detect_application_inventory_ui.py` | Application inventory & profile UI sandbox boundary, wire alignment & mock HTTP auditor | `python3 tools/detect_application_inventory_ui.py --audit` |
+| `tools/detect_usage_privacy.py` | Application usage metadata privacy controls, policy/purge & redaction auditor | `python3 tools/detect_usage_privacy.py --audit` |
+| `tools/detect_anomalous_applications.py` | Renamed, unsigned & partially installed application inspector & packaging auditor | `python3 tools/detect_anomalous_applications.py --audit` |
+| `tools/detect_ownership_exclusions.py` | Application ownership classification, user/vendor exclusions & spoof-defense auditor | `python3 tools/detect_ownership_exclusions.py --audit` |
+| `tools/run_application_context_milestone.py` | Milestone 6 application context intelligence release coordinator & certification auditor | `python3 tools/run_application_context_milestone.py --audit-milestone` |
+| `tools/detect_knowledge_trust_policy.py` | Knowledge-source trust levels, ingestion policy firewall & migration 0038 auditor | `python3 tools/detect_knowledge_trust_policy.py --audit` |
+| `tools/detect_documentation_ingestion.py` | Documentation ingestion with source provenance, version lineage & migration 0039 auditor | `python3 tools/detect_documentation_ingestion.py --audit` |
+| `tools/detect_os_documentation_connectors.py` | OS documentation connector interfaces across platform matrix & migration 0040 auditor | `python3 tools/detect_os_documentation_connectors.py --audit` |
+| `tools/detect_hardware_vendor_registry.py` | Hardware and vendor documentation source registry & migration 0041 auditor | `python3 tools/detect_hardware_vendor_registry.py --audit` |
+| `tools/detect_software_developer_registry.py` | Software and developer documentation source registry & migration 0042 auditor | `python3 tools/detect_software_developer_registry.py --audit` |
 | `tools/migrate.py` | SQLite database migration & integrity auditor | `python3 tools/migrate.py status` |
 | `tools/test_runner.py` | Unified polyglot test orchestrator (Pytest, Cargo, Vitest) | `python3 tools/test_runner.py --all` |
 | `tools/lint.py` | AST zero-ambient-shell checker & multi-tier static linter | `python3 tools/lint.py` |

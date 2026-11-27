@@ -46,4 +46,25 @@ describe("SystemMindApiClient", () => {
     assert.strictEqual(res.status, "error");
     assert.strictEqual(res.error?.code, "E7001");
   });
+
+  it("returns explicit error for application profiles when offline (Day 105)", async () => {
+    const client = new SystemMindApiClient("http://127.0.0.1:54321/api/v1");
+    const res = await client.getApplicationProfiles();
+    assert.strictEqual(res.status, "error");
+    assert.strictEqual(res.error?.code, "E7001");
+  });
+
+  it("returns explicit error for application profile detail when offline (Day 105)", async () => {
+    const client = new SystemMindApiClient("http://127.0.0.1:54321/api/v1");
+    const res = await client.getApplicationProfileDetail("com.microsoft.VSCode");
+    assert.strictEqual(res.status, "error");
+    assert.strictEqual(res.error?.code, "E7001");
+  });
+
+  it("returns explicit error for application inventory metrics when offline (Day 105)", async () => {
+    const client = new SystemMindApiClient("http://127.0.0.1:54321/api/v1");
+    const res = await client.getApplicationInventoryMetrics();
+    assert.strictEqual(res.status, "error");
+    assert.strictEqual(res.error?.code, "E7001");
+  });
 });

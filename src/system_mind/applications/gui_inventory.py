@@ -244,21 +244,32 @@ class GuiAppInventoryCollector:
         bundle_path: Path,
     ) -> tuple[ComponentOwnership, AppProfileCategory, InstallScope]:
         """Classify component ownership, functional category, and installation scope."""
-        path_str = str(bundle_path)
+        import posixpath
+
+        path_str = posixpath.normpath(str(bundle_path).replace("\\", "/"))
+        while path_str.startswith("//"):
+            path_str = path_str[1:]
         bid = bundle_id.lower()
         name_lower = name.lower()
 
-        # 1. System-Managed Core OS (e.g. Finder, Dock)
-        if "/coreservices/" in path_str.lower() or bid in ("com.apple.finder", "com.apple.dock"):
+        # 1. System-Managed Core OS (must live under /System/Library/CoreServices or Finder/Dock under /System/)
+        if "/system/library/coreservices/" in path_str.lower() or (
+            path_str.startswith("/system/") and bid in ("com.apple.finder", "com.apple.dock")
+        ):
             return (
                 ComponentOwnership.SYSTEM_MANAGED,
                 AppProfileCategory.SYSTEM_CORE,
                 InstallScope.SYSTEM_WIDE,
             )
 
-        # 2. System-Managed Bundled Apple Apps (Safari, Mail, Calculator)
-        if path_str.startswith(("/System/Applications", "/System/Library")) or (
-            bid.startswith("com.apple.") and not path_str.startswith("/Applications/Xcode")
+        # 2. System-Managed Bundled Apple Apps (must reside in OS system volume, never user-writable paths)
+        if path_str.startswith(
+            (
+                "/System/Applications",
+                "/System/Library",
+                "/System/Cryptexes/",
+                "/System/Volumes/Preboot/Cryptexes/",
+            )
         ):
             return (
                 ComponentOwnership.SYSTEM_MANAGED,
@@ -322,14 +333,16 @@ class GuiAppInventoryCollector:
             if not bundle_id or not isinstance(bundle_id, str):
                 bundle_id = f"local.{bundle_path.stem.lower()}"
 
-            # Extract display name
-            name = (
-                data.get("CFBundleDisplayName")
-                or data.get("CFBundleName")
-                or bundle_path.stem
-            )
+            # Extract display name and detect bundle renaming drift
+            declared_plist_name = data.get("CFBundleDisplayName") or data.get("CFBundleName") or ""
+            name = declared_plist_name or bundle_path.stem
             if not isinstance(name, str) or not name.strip():
                 name = bundle_path.stem
+            is_renamed_bundle = bool(
+                isinstance(declared_plist_name, str)
+                and declared_plist_name.strip()
+                and bundle_path.stem.lower() != declared_plist_name.strip().lower()
+            )
 
             # Extract version strings
             version = data.get("CFBundleShortVersionString") or data.get("CFBundleVersion") or "1.0.0"
@@ -340,18 +353,34 @@ class GuiAppInventoryCollector:
             if not isinstance(build_version, str):
                 build_version = str(build_version)
 
-            # Executable binary path
+            # Executable binary path & partial install detection
             executable_name = data.get("CFBundleExecutable")
             executable_path_str = ""
             exec_path_obj: Optional[Path] = None
-            if isinstance(executable_name, str):
-                candidate_exec = bundle_path / "Contents" / "MacOS" / executable_name
-                if candidate_exec.exists():
-                    executable_path_str = str(candidate_exec)
-                    exec_path_obj = candidate_exec
+            executable_exists = False
+            install_completeness = "COMPLETE"
+            is_partial_install = False
 
-            if not executable_path_str:
+            if isinstance(executable_name, str) and executable_name.strip():
+                candidate_exec = bundle_path / "Contents" / "MacOS" / executable_name
+                executable_path_str = str(candidate_exec)
+                if candidate_exec.exists():
+                    exec_path_obj = candidate_exec
+                    executable_exists = True
+                    try:
+                        if candidate_exec.stat().st_size < 4:
+                            install_completeness = "PARTIAL_TRUNCATED_BINARY"
+                            is_partial_install = True
+                    except OSError:
+                        install_completeness = "PARTIAL_UNREADABLE_BINARY"
+                        is_partial_install = True
+                else:
+                    install_completeness = "PARTIAL_MISSING_EXECUTABLE"
+                    is_partial_install = True
+            else:
                 executable_path_str = str(bundle_path / "Contents" / "MacOS" / name)
+                install_completeness = "PARTIAL_MISSING_EXECUTABLE_KEY"
+                is_partial_install = True
 
             # Classify ownership, category, and install scope
             ownership, category, install_scope = cls.classify_ownership_and_category(
@@ -365,13 +394,29 @@ class GuiAppInventoryCollector:
             # Detect App Sandbox and declared entitlements
             sandbox_status, declared_entitlements = cls.detect_sandbox_and_entitlements(bundle_path, data)
 
-            # Determine publisher and signing authority indicators
-            is_apple = bundle_id.lower().startswith("com.apple.") or str(bundle_path).startswith("/System/")
-            signing_authority = SigningAuthority.APPLE_PLATFORM if is_apple else SigningAuthority.DEVELOPER_ID
-            signature_status = SignatureStatus.SIGNED_VALID if is_apple else SignatureStatus.NOTARIZED
+            # Determine honest signing posture from structural _CodeSignature presence
+            has_code_signature = (
+                (bundle_path / "Contents" / "_CodeSignature" / "CodeResources").is_file()
+                or (bundle_path / "Contents" / "_CodeSignature").is_dir()
+            )
+            is_apple_system = bundle_id.lower().startswith("com.apple.") and str(bundle_path).startswith("/System/")
+            spoofed_system_id = bundle_id.lower().startswith("com.apple.") and not str(bundle_path).startswith("/System/")
+            if is_apple_system and has_code_signature:
+                signing_authority = SigningAuthority.APPLE_PLATFORM
+                signature_status = SignatureStatus.SIGNED_VALID
+            elif is_apple_system:
+                signing_authority = SigningAuthority.APPLE_PLATFORM
+                signature_status = SignatureStatus.UNKNOWN
+            elif has_code_signature:
+                # Present signature directory requires verification via SigningEvidenceExtractor
+                signing_authority = SigningAuthority.UNKNOWN
+                signature_status = SignatureStatus.UNKNOWN
+            else:
+                signing_authority = SigningAuthority.UNKNOWN
+                signature_status = SignatureStatus.UNSIGNED
 
             # Autonomous updates exclusion invariant (SC-02)
-            is_excluded = True if ownership == ComponentOwnership.USER_MANAGED else False
+            is_excluded = True if ownership in (ComponentOwnership.USER_MANAGED, ComponentOwnership.VENDOR_MANAGED) else False
 
             # Normalize app_id
             app_id = bundle_id
@@ -386,14 +431,24 @@ class GuiAppInventoryCollector:
                 ownership=ownership,
                 managed_by=package_source.value,
                 is_excluded_from_autonomous_updates=is_excluded,
-                metadata={"bundle_path": str(bundle_path)},
+                metadata={
+                    "bundle_path": str(bundle_path),
+                    "bundle_folder_name": bundle_path.name,
+                    "declared_plist_name": declared_plist_name if isinstance(declared_plist_name, str) else "",
+                    "is_renamed_bundle": is_renamed_bundle,
+                    "has_code_signature": has_code_signature,
+                    "executable_exists": executable_exists,
+                    "is_partial_install": is_partial_install,
+                    "install_completeness": install_completeness,
+                    "spoofed_system_bundle_id": spoofed_system_id,
+                },
                 bundle_id=bundle_id,
                 version=version,
                 build_version=build_version,
                 architecture=architecture,
                 category=category,
-                publisher_name="Apple Inc." if is_apple else "",
-                team_id="APPLE_PLATFORM" if is_apple else "",
+                publisher_name="Apple Inc." if is_apple_system else "",
+                team_id="APPLE_PLATFORM" if is_apple_system else "",
                 signing_authority=signing_authority,
                 signature_status=signature_status,
                 package_source=package_source,
@@ -685,12 +740,15 @@ class GuiAppInventoryCollector:
                 added.append(curr_p)
             else:
                 prev_p = prev_map[app_id]
-                # Check if version, build_version, or executable path changed
+                # Check if version, build_version, install/executable path, display name, completeness, or signature changed
                 if (
                     prev_p.version != curr_p.version
                     or prev_p.build_version != curr_p.build_version
+                    or prev_p.install_path != curr_p.install_path
                     or prev_p.executable_path != curr_p.executable_path
+                    or prev_p.display_name != curr_p.display_name
                     or prev_p.signature_status != curr_p.signature_status
+                    or prev_p.metadata.get("install_completeness") != curr_p.metadata.get("install_completeness")
                 ):
                     updated.append(curr_p)
                 else:

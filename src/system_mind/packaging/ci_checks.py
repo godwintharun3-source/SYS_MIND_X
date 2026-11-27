@@ -94,7 +94,7 @@ class CiChecksValidator:
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     text=True,
-                    timeout=10,
+                    timeout=30,
                 )
                 if proc.returncode != 0:
                     issues.append(f"tools/ci_runner.py --dry-run failed with code {proc.returncode}: {proc.stderr}")

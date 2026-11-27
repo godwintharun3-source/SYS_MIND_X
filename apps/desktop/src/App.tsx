@@ -6,12 +6,17 @@ import {
   GovernanceActionRequest,
   FileTrustState,
   BackendConnectionState,
+  ApplicationInventoryMetrics,
 } from "./types/api";
 import { apiClient } from "./services/client";
+import { ApplicationInventoryView } from "./components/ApplicationInventoryView";
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<"overview" | "governance" | "filetrust" | "audit">("overview");
+  const [activeTab, setActiveTab] = useState<
+    "overview" | "applications" | "governance" | "filetrust" | "audit"
+  >("overview");
   const [metrics, setMetrics] = useState<SystemSensorMetrics | null>(null);
+  const [appMetrics, setAppMetrics] = useState<ApplicationInventoryMetrics | null>(null);
   const [twin, setTwin] = useState<DigitalTwinSummary | null>(null);
   const [auditRecords, setAuditRecords] = useState<AuditRecordSummary[]>([]);
   const [inspectPath, setInspectPath] = useState<string>("/tmp/incoming_payload.bin");
@@ -58,6 +63,13 @@ export const App: React.FC = () => {
       setAuditRecords(auditRes.data);
     } else {
       setAuditRecords([]);
+    }
+
+    const appSummaryRes = await apiClient.getApplicationInventoryMetrics();
+    if (appSummaryRes.status === "success" && appSummaryRes.data) {
+      setAppMetrics(appSummaryRes.data);
+    } else {
+      setAppMetrics(null);
     }
   };
 
@@ -148,6 +160,12 @@ export const App: React.FC = () => {
           onClick={() => setActiveTab("overview")}
         >
           Overview & Telemetry
+        </button>
+        <button
+          className={`nav-tab ${activeTab === "applications" ? "active" : ""}`}
+          onClick={() => setActiveTab("applications")}
+        >
+          Applications & Profiles
         </button>
         <button
           className={`nav-tab ${activeTab === "governance" ? "active" : ""}`}
@@ -258,6 +276,23 @@ export const App: React.FC = () => {
                 </div>
                 <div className="metric-sub">Sandboxed micro-VM execution required</div>
               </div>
+
+              <div className="card">
+                <div className="card-header">
+                  <span className="card-title">Application Inventory</span>
+                  <button className="btn btn-secondary" onClick={() => setActiveTab("applications")}>
+                    Open Profiles
+                  </button>
+                </div>
+                <div className="metric-value">
+                  {appMetrics ? appMetrics.total_profiles : backendStatus === "OFFLINE" ? "OFFLINE" : "--"}
+                </div>
+                <div className="metric-sub">
+                  {appMetrics
+                    ? `${appMetrics.protected_count} protected (SC-02) · ${appMetrics.total_deviations} deviations`
+                    : "360-degree app profiles & permissions"}
+                </div>
+              </div>
             </div>
 
             <div className="card">
@@ -301,7 +336,12 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* Tab 2: Governance Approvals */}
+        {/* Tab 2: Applications & Profiles (Day 106) */}
+        {activeTab === "applications" && (
+          <ApplicationInventoryView backendStatus={backendStatus} />
+        )}
+
+        {/* Tab 3: Governance Approvals */}
         {activeTab === "governance" && (
           <div className="card">
             <div className="card-header">
@@ -440,7 +480,7 @@ export const App: React.FC = () => {
 
       {/* Footer */}
       <footer className="app-footer">
-        <div>SYSTEM MIND X Desktop Presentation Scaffold (Milestone 3 / Day 029)</div>
+        <div>SYSTEM MIND X Desktop Console (Milestone 6 / Day 106 Application Inventory &amp; Profiles)</div>
         <div>Zero Kernel Ambient Authority | RFC 7807 Wire Protocol</div>
       </footer>
     </div>

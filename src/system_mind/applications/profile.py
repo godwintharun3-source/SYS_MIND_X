@@ -275,13 +275,17 @@ class ApplicationProfileEngine:
         return transition_record
 
     def get_profile(self, app_id: str, device_id: str = "default") -> Optional[ApplicationProfile]:
-        """Retrieve an ApplicationProfile by app_id and device_id."""
-        sql = """
-        SELECT * FROM application_profiles
-        WHERE device_id = ? AND app_id = ?
-        LIMIT 1;
-        """
-        cursor = self._conn.execute(sql, (device_id, app_id))
+        """Retrieve an ApplicationProfile by app_id and device_id, or by profile_urn."""
+        if app_id.startswith("urn:"):
+            sql = "SELECT * FROM application_profiles WHERE profile_urn = ? LIMIT 1;"
+            cursor = self._conn.execute(sql, (app_id,))
+        else:
+            sql = """
+            SELECT * FROM application_profiles
+            WHERE device_id = ? AND app_id = ?
+            LIMIT 1;
+            """
+            cursor = self._conn.execute(sql, (device_id, app_id))
         row = cursor.fetchone()
         if not row:
             return None
@@ -374,7 +378,7 @@ class ApplicationProfileEngine:
         update_sql = """
         UPDATE application_profiles
         SET ownership = ?,
-            is_excluded_from_autonomous_updates = CASE WHEN ? = 'USER_MANAGED' THEN 1 ELSE is_excluded_from_autonomous_updates END
+            is_excluded_from_autonomous_updates = CASE WHEN ? IN ('USER_MANAGED', 'VENDOR_MANAGED') THEN 1 ELSE is_excluded_from_autonomous_updates END
         WHERE profile_urn = ?;
         """
         self._conn.execute(update_sql, (new_ownership.value, new_ownership.value, profile_urn))
@@ -723,6 +727,296 @@ class ApplicationProfileEngine:
 
         classifier = ApplicationPurposeClassifier()
         return classifier.evaluate_purpose_protection(profile)
+
+    def add_user_tag(
+        self,
+        profile_urn: str,
+        tag_name: str,
+        tag_domain: Any = "ORGANIZATIONAL",
+        actor: str = "user",
+        justification: str = "User defined tag",
+    ) -> Any:
+        """Create and persist an active user-created tag for an application profile."""
+        from system_mind.applications.workflow_context import (
+            ApplicationTagWorkflowManager,
+            TagDomain,
+        )
+
+        profile = self.get_profile(profile_urn)
+        if not profile:
+            raise KeyError(f"Application profile not found for URN: {profile_urn}")
+
+        domain = TagDomain(tag_domain) if isinstance(tag_domain, str) else tag_domain
+        manager = ApplicationTagWorkflowManager(db_conn=self._conn)
+        return manager.create_user_tag(
+            profile_urn=profile_urn,
+            app_id=profile.app_id,
+            tag_name=tag_name,
+            tag_domain=domain,
+            actor=actor,
+            justification=justification,
+        )
+
+    def propose_user_tag(
+        self,
+        profile_urn: str,
+        tag_name: str,
+        tag_domain: Any = "FUNCTIONAL",
+        actor: str = "agent_proposal",
+        justification: str = "Heuristic proposal awaiting approval",
+    ) -> Any:
+        """Propose a tag for an application profile awaiting human confirmation."""
+        from system_mind.applications.workflow_context import (
+            ApplicationTagWorkflowManager,
+            TagDomain,
+        )
+
+        profile = self.get_profile(profile_urn)
+        if not profile:
+            raise KeyError(f"Application profile not found for URN: {profile_urn}")
+
+        domain = TagDomain(tag_domain) if isinstance(tag_domain, str) else tag_domain
+        manager = ApplicationTagWorkflowManager(db_conn=self._conn)
+        return manager.propose_tag(
+            profile_urn=profile_urn,
+            app_id=profile.app_id,
+            tag_name=tag_name,
+            tag_domain=domain,
+            actor=actor,
+            justification=justification,
+        )
+
+    def approve_user_tag(
+        self,
+        profile_urn: str,
+        tag_name: str,
+        actor: str = "user",
+    ) -> Any:
+        """Approve a previously proposed tag, making it active for policy."""
+        from system_mind.applications.workflow_context import ApplicationTagWorkflowManager
+
+        manager = ApplicationTagWorkflowManager(db_conn=self._conn)
+        return manager.approve_tag(profile_urn=profile_urn, tag_name=tag_name, actor=actor)
+
+    def get_application_tags(
+        self,
+        profile_urn: str,
+        only_active: bool = False,
+    ) -> List[Any]:
+        """Fetch all tags for an application profile."""
+        from system_mind.applications.workflow_context import ApplicationTagWorkflowManager
+
+        manager = ApplicationTagWorkflowManager(db_conn=self._conn)
+        return manager.get_tags_for_profile(profile_urn=profile_urn, only_active=only_active)
+
+    def get_workflow_summary(
+        self,
+        profile_urn: str,
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch aggregated workflow summary from v_application_workflow_summary."""
+        from system_mind.applications.workflow_context import ApplicationTagWorkflowManager
+
+        manager = ApplicationTagWorkflowManager(db_conn=self._conn)
+        return manager.get_workflow_summary(profile_urn=profile_urn)
+
+    def evaluate_tag_protection(
+        self,
+        profile_urn: str,
+    ) -> Dict[str, Any]:
+        """Evaluate SC-02 tag protection for an application profile."""
+        from system_mind.applications.workflow_context import ApplicationTagWorkflowManager
+
+        profile = self.get_profile(profile_urn)
+        if not profile:
+            raise KeyError(f"Application profile not found for URN: {profile_urn}")
+
+        manager = ApplicationTagWorkflowManager(db_conn=self._conn)
+        return manager.evaluate_tag_protection(profile)
+
+    def save_behaviour_baseline(
+        self,
+        baseline: Any,
+    ) -> None:
+        """Persist or update an application behavior baseline in the database."""
+        from system_mind.applications.behaviour_baseline import ApplicationBehaviourBaselineManager
+
+        ApplicationBehaviourBaselineManager.save_baseline(self._conn, baseline)
+
+    def get_behaviour_baseline(
+        self,
+        profile_urn: str,
+    ) -> Optional[Any]:
+        """Fetch an application behavior baseline by profile URN."""
+        from system_mind.applications.behaviour_baseline import ApplicationBehaviourBaselineManager
+
+        return ApplicationBehaviourBaselineManager.get_baseline(self._conn, profile_urn)
+
+    def list_behaviour_baselines(
+        self,
+    ) -> List[Any]:
+        """List all application behavior baselines."""
+        from system_mind.applications.behaviour_baseline import ApplicationBehaviourBaselineManager
+
+        return ApplicationBehaviourBaselineManager.list_baselines(self._conn)
+
+    def record_behaviour_observation(
+        self,
+        obs: Any,
+    ) -> str:
+        """Record an empirical behavioral observation for an application profile."""
+        from system_mind.applications.behaviour_baseline import ApplicationBehaviourBaselineManager
+
+        profile = self.get_profile(obs.profile_urn)
+        is_user = profile.is_user_managed_protected if profile else True
+        return ApplicationBehaviourBaselineManager.record_observation(self._conn, obs, is_user_managed=is_user)
+
+    def get_behaviour_observations(
+        self,
+        profile_urn: str,
+        limit: int = 100,
+    ) -> List[Dict[str, Any]]:
+        """Retrieve recent empirical observations for an application profile."""
+        from system_mind.applications.behaviour_baseline import ApplicationBehaviourBaselineManager
+
+        return ApplicationBehaviourBaselineManager.get_observations(self._conn, profile_urn, limit=limit)
+
+    def get_behaviour_summary(
+        self,
+        profile_urn: str,
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch aggregated behavioral metrics from v_application_behaviour_summary."""
+        from system_mind.applications.behaviour_baseline import ApplicationBehaviourBaselineManager
+
+        return ApplicationBehaviourBaselineManager.get_behaviour_summary(self._conn, profile_urn)
+
+    def freeze_behaviour_baseline(
+        self,
+        profile_urn: str,
+    ) -> Optional[Any]:
+        """Freeze an application behavior baseline to prevent autonomous changes."""
+        from system_mind.applications.behaviour_baseline import ApplicationBehaviourBaselineManager
+
+        return ApplicationBehaviourBaselineManager.freeze_baseline(self._conn, profile_urn)
+
+    def evaluate_behaviour_protection(
+        self,
+        profile_urn: str,
+    ) -> Dict[str, Any]:
+        """Evaluate SC-02 baseline protection for an application profile."""
+        from system_mind.applications.behaviour_baseline import ApplicationBehaviourBaselineManager
+
+        profile = self.get_profile(profile_urn)
+        if not profile:
+            raise KeyError(f"Application profile not found for URN: {profile_urn}")
+
+        return ApplicationBehaviourBaselineManager.evaluate_baseline_protection(
+            profile_urn=profile.profile_urn,
+            ownership=profile.ownership,
+        )
+
+    def evaluate_behaviour_deviation(
+        self,
+        observation: Any,
+    ) -> Optional[Any]:
+        """Evaluate an empirical observation against historical behavioral baseline."""
+        from system_mind.applications.behaviour_deviation import ApplicationDeviationDetector
+
+        baseline = self.get_behaviour_baseline(observation.profile_urn)
+        if not baseline:
+            return None
+
+        profile = self.get_profile(observation.profile_urn)
+        is_user = profile.is_user_managed_protected if profile else True
+
+        record = ApplicationDeviationDetector.evaluate_observation(
+            baseline=baseline,
+            observation=observation,
+            is_user_managed=is_user,
+        )
+        if record:
+            ApplicationDeviationDetector.save_deviation(self._conn, record)
+        return record
+
+    def get_application_deviations(
+        self,
+        profile_urn: str,
+    ) -> List[Any]:
+        """Retrieve all recorded behavioral deviations for an application profile."""
+        from system_mind.applications.behaviour_deviation import ApplicationDeviationDetector
+
+        return ApplicationDeviationDetector.get_deviations_for_profile(self._conn, profile_urn)
+
+    def get_deviation_summary(
+        self,
+        profile_urn: str,
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch summarized deviation metrics from v_application_deviation_summary."""
+        from system_mind.applications.behaviour_deviation import ApplicationDeviationDetector
+
+        return ApplicationDeviationDetector.get_deviation_summary(self._conn, profile_urn)
+
+    def evaluate_blocking_sovereignty(
+        self,
+        profile_urn: str,
+    ) -> Dict[str, Any]:
+        """Confirm non-disruptive guarantee and SC-02 blocking prohibition."""
+        from system_mind.applications.behaviour_deviation import ApplicationDeviationDetector
+
+        profile = self.get_profile(profile_urn)
+        if not profile:
+            raise KeyError(f"Application profile not found for URN: {profile_urn}")
+
+        return ApplicationDeviationDetector.evaluate_blocking_sovereignty(
+            profile_urn=profile.profile_urn,
+            ownership=profile.ownership,
+        )
+
+    def get_profile_detail(
+        self,
+        identifier: str,
+        device_id: str = "default",
+    ) -> Optional[Any]:
+        """Fetch unified 360-degree application profile detail contract."""
+        from system_mind.applications.profile_api import ApplicationProfileDetailApi
+
+        api = ApplicationProfileDetailApi(engine=self)
+        return api.get_profile_detail(identifier=identifier, device_id=device_id)
+
+    def list_inventory_overview(
+        self,
+        ownership: Optional[ComponentOwnership] = None,
+        category: Optional[str] = None,
+        search: Optional[str] = None,
+        limit: int = 100,
+        offset: int = 0,
+        device_id: str = "default",
+    ) -> Any:
+        """Query paginated application inventory overview using migration 0036 catalog views."""
+        from system_mind.applications.profile_api import (
+            ApplicationProfileDetailApi,
+            ApplicationProfileQueryRequest,
+        )
+
+        api = ApplicationProfileDetailApi(engine=self)
+        req = ApplicationProfileQueryRequest(
+            device_id=device_id,
+            ownership=ownership,
+            category=category,
+            search=search,
+            limit=limit,
+            offset=offset,
+        )
+        return api.list_profiles(request=req)
+
+    def get_inventory_metrics(
+        self,
+        device_id: str = "default",
+    ) -> Any:
+        """Fetch system-wide application inventory metrics from v_application_inventory_metrics."""
+        from system_mind.applications.profile_api import ApplicationProfileDetailApi
+
+        api = ApplicationProfileDetailApi(engine=self)
+        return api.get_inventory_metrics(device_id=device_id)
 
     def _row_to_profile(self, row: sqlite3.Row) -> ApplicationProfile:
         """Convert a database row to an ApplicationProfile dataclass instance."""

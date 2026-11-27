@@ -4259,3 +4259,584 @@
 - Reviewed summary: Record permission and entitlement information where accessible with ApplicationPermissionRecorder, multi-source capability taxonomy, Info.plist privacy descriptions extraction, ownership sovereignty protection (SC-02), migration 0031, CLI, 1185 passed tests (1078 Python + 102 Rust + 5 TypeScript), and ADR-111
 - Test evidence: python3 tools/ci_runner.py all (passed in 127.80s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend (5 passed) && PYTHONPATH=src python3 -m pytest -q tests/ (1078 passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
 - Review timestamp: 2026-11-24T18:25:38+05:30
+
+## Day 101 — 2026-11-25 (Awaiting Human Review)
+- **Day Objective:** Create application purpose classification with evidence labels (`daily-prompts/DAY-101.md`).
+- **Phase:** Milestone 6: Application profiling and runtime boundaries (Days 091–115)
+- **Branch:** `develop`
+- **Changed / Created Files:**
+  - `docs/design/DAY_101_CREATE_APPLICATION_PURPOSE_CLASSIFICATION.md`: Architectural design note defining multi-signal purpose taxonomy, evidence attribution models, probabilistic score synthesis, and invariants `INV-PURPOSE-01` through `INV-PURPOSE-08`.
+  - `src/system_mind/database/migrations/0032_application_purpose_classifications.sql`: Database migration creating tables `application_purpose_classifications` and `application_purpose_evidence_labels` with foreign key cascades to `application_profiles(profile_urn)`, covering indexes, check constraint `CHECK (scan_proves_safe = 0)`, and view `v_application_purpose_summary`.
+  - `src/system_mind/applications/purpose_classifier.py`: Implemented `ApplicationPurposeClassifier`, `PurposeEvidenceLabel`, `ApplicationPurposeClassification`, `PurposeCategory`, `EvidenceSource`, `ClassificationMethod`, `validate_privacy_boundary`, multi-signal catalog matching, probabilistic scoring, and SQLite persistence.
+  - `src/system_mind/applications/models.py`: Added canonical `profile_urn` property on `ApplicationProfile`.
+  - `src/system_mind/applications/profile.py`: Extended `ApplicationProfileEngine` with `classify_application_purpose`, `get_application_purpose`, `list_application_purposes`, and `evaluate_purpose_protection`.
+  - `src/system_mind/applications/__init__.py`: Exported all purpose classification models, enums, classifier, and helper functions.
+  - `src/system_mind/packaging/application_purpose.py`: Packaging and safety invariant validator `ApplicationPurposeValidator` and audit record `ApplicationPurposeAuditResult`.
+  - `src/system_mind/packaging/__init__.py`: Exported `ApplicationPurposeAuditResult` and `ApplicationPurposeValidator`.
+  - `tools/detect_application_purpose.py`: Developer CLI tool (`chmod +x`) supporting `--audit`, `--mock`, `--app`, `--evidence`, `--list-all`, `--filter-purpose`, `--check-protection`, `--db-path`, and `--json`.
+  - `tools/README.md`: Documented `tools/detect_application_purpose.py`.
+  - `tests/test_application_purpose.py`: 20 comprehensive unit, contract, safety-critical, and integration tests covering taxonomy validation, multi-signal synthesis (VS Code, Chrome, Slack, Activity Monitor, Cargo CLI, unclassified fallback), component ownership sovereignty under SC-02, universal `scan_proves_safe = False` check constraints and dataclass enforcement (SC-03), non-surveillance boundary rejection (SC-04), AST zero-ambient-shell safety (SC-01), profile deletion cascade, migration 0032 apply/rollback to 31, CLI execution, and packaging audit.
+  - `docs/DECISION_LOG.md`: Formalized ADR-112 (*Application Purpose Classification and Evidence Labeling Architecture*).
+  - `docs/PROJECT_STATE.md`: Synchronized current day state to Day 101 awaiting review with 1,205 passed polyglot tests.
+  - `docs/DAILY_LOG.md`: Recorded Day 101 execution log, commands, tests, and security limitations.
+  - `docs/BLOCKERS.md`: Updated blocker log for Day 101.
+  - `.project-state/current_day.json`: Set status to `awaiting_review` with `current_day: 101`.
+- **Commands Executed & Real Results:**
+  - `python3 tools/detect_application_purpose.py --audit`: All packaging, module inventories, AST safety, and charter invariants PASSED (exit code 0).
+  - `python3 tools/detect_application_purpose.py --mock`: Generated deterministic mock application purpose classifications and evidence labels (exit code 0).
+  - `python3 tools/detect_application_purpose.py --check-protection urn:system_mind:app:default:com.google.Chrome`: Evaluated runtime purpose protection -> BLOCKED (SC-02) for USER_MANAGED component (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -v tests/test_application_purpose.py`: 20 passed in 1.94s (exit code 0).
+  - `cargo test --workspace`: 100 passed in 0.09s (exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed in 0.00s (exit code 0).
+  - `python3 tools/test_runner.py --frontend`: 5 passed in 0.56s (exit code 0).
+  - `python3 tools/check_secrets.py`: Scanned 1,043 text files, 0 leaks detected (exit code 0).
+  - `python3 tools/lint.py --all`: All Python syntax, AST safety, TypeScript presentation safety, Rust static analysis, and secret leak checks PASSED (exit code 0).
+  - `python3 tools/ci_runner.py all`: Full 5-stage CI pipeline executed cleanly in 148.93s (exit code 0).
+- **Security & Platform Limitations:**
+  - Component Ownership Sovereignty Protection (`SC-02` / `INV-PURPOSE-03`): Purpose classifications for `USER_MANAGED` and `VENDOR_MANAGED` applications inherit `is_user_managed_protected = True`. Autonomous agents are barred from reclassifying or modifying purpose records (`is_autonomous_mutation_allowed = False`).
+  - Universal 'Scan != Safe' Invariant (`SC-03` / `INV-PURPOSE-04`): Enforced at SQLite schema level (`CHECK (scan_proves_safe = 0)` on `application_purpose_classifications` and `application_purpose_evidence_labels`), view level (`0 as scan_proves_safe` in `v_application_purpose_summary`), and Python dataclasses (`scan_proves_safe: bool = False`). Classifying application purpose records functional intent, never software safety, benign execution, or immunity from vulnerability.
+  - Non-Surveillance Privacy Boundary (`SC-04` / `INV-PURPOSE-05`): `validate_privacy_boundary` restricts classification inspection strictly to application bundles, system frameworks, and package receipts, strictly forbidding inspection of personal user directories (`~/Documents`, `~/Desktop`, `~/Downloads`, `~/.ssh`) or user document files (`.docx`, `.pdf`, `.pages`).
+  - Zero Ambient Shell Authority (`SC-01` / `INV-PURPOSE-06`): All classification algorithms, plist parsing, heuristic weighting, and SQLite queries execute in pure Python using parameterized SQL without spawning shell processes (`defaults`, `mdfind`, `sudo`).
+- **Status:** Awaiting human review before advancing tracker to Day 102.
+
+## Day 101 - Human reviewed complete
+
+- Reviewed summary: Create application purpose classification with evidence labels using ApplicationPurposeClassifier, multi-signal evidence synthesis across 11 purpose categories, component ownership sovereignty protection (SC-02), migration 0032, CLI, 1205 passed tests (1098 Python + 102 Rust + 5 TypeScript), and ADR-112
+- Test evidence: python3 tools/ci_runner.py all (passed in 148.93s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend (5 passed) && PYTHONPATH=src python3 -m pytest -q tests/ (1098 passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-25T12:21:49+05:30
+
+## Day 102 — 2026-11-25 (Awaiting Human Review)
+- **Day Objective:** Add user-approved application tags and workflow context (`daily-prompts/DAY-102.md`).
+- **Phase:** Milestone 6: Application profiling and runtime boundaries (Days 091–115)
+- **Branch:** `develop`
+- **Changed / Created Files:**
+  - `docs/design/DAY_102_USER_APPROVED_APPLICATION_TAGS_AND_WORKFLOW_CONTEXT.md`: Architectural design note defining tag approval state machine, domain categories, workflow context models, schema specification, and invariants `INV-TAG-01` through `INV-TAG-08`.
+  - `src/system_mind/database/migrations/0033_application_tags_and_workflow_contexts.sql`: Database migration creating tables `application_user_tags`, `application_workflow_contexts`, `application_workflow_bindings` with foreign key cascades to `application_profiles(profile_urn)`, covering indexes, check constraints `CHECK (scan_proves_safe = 0)` and `CHECK (is_autonomous_mutation_allowed = 0)`, and view `v_application_workflow_summary`.
+  - `src/system_mind/applications/workflow_context.py`: Implemented `ApplicationTagWorkflowManager`, `ApplicationUserTag`, `ApplicationWorkflowContext`, `ApplicationWorkflowBinding`, `TagApprovalState`, `TagDomain`, `WorkflowCriticality`, `WorkflowStatus`, `validate_privacy_boundary`, pure Python parameterized SQLite persistence, and tag/workflow lifecycle methods.
+  - `src/system_mind/applications/profile.py`: Extended `ApplicationProfileEngine` with `add_user_tag`, `propose_user_tag`, `approve_user_tag`, `get_application_tags`, `get_workflow_summary`, and `evaluate_tag_protection`.
+  - `src/system_mind/applications/__init__.py`: Exported all tag and workflow context models, enums, manager, and validation functions.
+  - `src/system_mind/packaging/application_tags.py`: Packaging and safety invariant validator `ApplicationTagValidator` and audit record `ApplicationTagAuditResult`.
+  - `src/system_mind/packaging/__init__.py`: Exported `ApplicationTagAuditResult` and `ApplicationTagValidator`.
+  - `tools/detect_application_tags.py`: Developer CLI tool (`chmod +x`) supporting `--audit`, `--mock`, `--list-tags`, `--add-tag`, `--propose-tag`, `--approve-tag`, `--list-workflows`, `--create-workflow`, `--summary`, `--check-protection`, `--db-path`, and `--json`.
+  - `tools/README.md`: Documented `tools/detect_application_tags.py`.
+  - `tests/test_application_tags.py`: 12 comprehensive unit, contract, safety-critical, and integration tests covering taxonomy contracts, tag safety name rejection (SC-03), approval state transitions, workflow contexts, component ownership sovereignty under SC-02, privacy boundary rejection (SC-04), AST zero-ambient-shell safety (SC-01), foreign key cascade, and migration 0033 rollback/reapply.
+  - `docs/DECISION_LOG.md`: Formalized ADR-113 (*User-Approved Application Tags and Workflow Context Architecture*).
+  - `docs/PROJECT_STATE.md`: Synchronized current day state to Day 102 awaiting review with 1,217 passed polyglot tests.
+  - `docs/DAILY_LOG.md`: Recorded Day 102 execution log, commands, tests, and security limitations.
+  - `docs/BLOCKERS.md`: Updated blocker log for Day 102.
+  - `.project-state/current_day.json`: Set status to `awaiting_review` with `current_day: 102`.
+- **Commands Executed & Real Results:**
+  - `python3 tools/detect_application_tags.py --audit`: All packaging, module inventories, AST safety, and charter invariants PASSED (exit code 0).
+  - `python3 tools/detect_application_tags.py --mock`: Generated deterministic mock tags, workflow contexts, and application bindings (exit code 0).
+  - `python3 tools/detect_application_tags.py --summary`: Emitted tabular workflow summary with role bindings and criticality metrics (exit code 0).
+  - `python3 tools/detect_application_tags.py --check-protection urn:system_mind:app:default:com.google.Chrome`: Evaluated tag mutation protection -> BLOCKED (SC-02) for USER_MANAGED component (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -v tests/test_application_tags.py`: 12 passed in 2.10s (exit code 0).
+  - `cargo test --workspace`: 100 passed in 0.09s (exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed in 0.00s (exit code 0).
+  - `python3 tools/test_runner.py --frontend`: 5 passed in 0.56s (exit code 0).
+  - `python3 tools/check_secrets.py`: Scanned 1,048 text files, 0 leaks detected (exit code 0).
+  - `python3 tools/lint.py --all`: All Python syntax, AST safety, TypeScript presentation safety, Rust static analysis, and secret leak checks PASSED (exit code 0).
+  - `python3 tools/ci_runner.py all`: Full 5-stage CI pipeline executed cleanly (exit code 0).
+- **Security & Platform Limitations:**
+  - User Sovereignty & Explicit Approval (`INV-TAG-01`): AI agent tag proposals remain inactive (`PROPOSED`) until explicitly reviewed and approved by the human operator (`USER_APPROVED`); autonomous agents cannot unilaterally attach binding organizational labels.
+  - Component Ownership Sovereignty Protection (`SC-02` / `INV-TAG-02`): Tags and workflow bindings for `USER_MANAGED` and `VENDOR_MANAGED` applications inherit `is_user_managed_protected = True`. Autonomous agents are barred from creating, modifying, or deleting user application tags (`is_autonomous_mutation_allowed = False`).
+  - Universal 'Scan != Safe' Invariant (`SC-03` / `INV-TAG-03`): Enforced at SQLite schema level (`CHECK (scan_proves_safe = 0)` on `application_user_tags`, `application_workflow_contexts`, and `application_workflow_bindings`), view level (`0 as scan_proves_safe` in `v_application_workflow_summary`), and Python dataclasses (`scan_proves_safe: bool = False`). Tags attempting to claim safety (e.g. `safe`, `verified_safe`, `trusted_clean`, `malware_free`) are strictly rejected at model instantiation. Tagging records operational categorization, never code safety or vulnerability immunity.
+  - Non-Surveillance Privacy Boundary (`SC-04` / `INV-TAG-04`): `validate_privacy_boundary` restricts tag inspection and workflow scoping strictly to application bundles, system frameworks, and package receipts, strictly forbidding inspection of personal user directories (`~/Documents`, `~/Desktop`, `~/Downloads`, `~/.ssh`) or user document files (`.docx`, `.pdf`, `.pages`).
+  - Zero Ambient Shell Authority (`SC-01` / `INV-TAG-05`): All tag management, workflow bindings, and database queries execute in pure Python using parameterized SQLite without spawning shell processes (`tag`, `xattr`, `defaults`).
+- **Status:** Awaiting human review before advancing tracker to Day 103.
+
+## Day 102 - Human reviewed complete
+
+- Reviewed summary: Add user-approved application tags and workflow context with ApplicationTagWorkflowManager, explicit approval state machine, ownership sovereignty protection (SC-02), migration 0033, CLI, 1217 passed tests (1110 Python + 102 Rust + 5 TypeScript), and ADR-113
+- Test evidence: python3 tools/ci_runner.py all (passed in 155.42s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend (5 passed) && PYTHONPATH=src python3 -m pytest -q tests/ (1110 passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-25T13:44:07+05:30
+
+## Day 103 — 2026-11-25 (Awaiting Human Review)
+- **Day Objective:** Create application behaviour baseline records (`daily-prompts/DAY-103.md`).
+- **Phase:** Milestone 6: Application profiling and runtime boundaries (Days 091–115)
+- **Branch:** `develop`
+- **Changed / Created Files:**
+  - `docs/design/DAY_103_APPLICATION_BEHAVIOUR_BASELINE_RECORDS.md`: Architectural design note defining empirical behavioral baseline modeling, 5 behavioral facets (spawning, network, filesystem, execution lifecycle, privilege), lifecycle state machine, deterministic SHA-256 fingerprinting, and invariants `INV-BEHAV-01` through `INV-BEHAV-08`.
+  - `src/system_mind/database/migrations/0034_application_behaviour_baselines.sql`: Database migration creating tables `application_behaviour_baselines` and `application_behaviour_observations` with foreign key cascades to `application_profiles(profile_urn)`, covering indexes, check constraints `CHECK (scan_proves_safe = 0)` and `CHECK (is_autonomous_mutation_allowed = 0)`, and aggregated view `v_application_behaviour_summary`.
+  - `src/system_mind/applications/behaviour_baseline.py`: Implemented `ApplicationBehaviourBaselineManager`, `ApplicationBehaviourBaseline`, `BehaviourObservationInput`, `ProcessSpawningBaseline`, `NetworkActivityBaseline`, `FilesystemInteractionBaseline`, `ExecutionLifecycleBaseline`, `PrivilegeBaseline`, `BaselineLifecycleState`, `NetworkScope`, `LifecycleType`, `ObservationType`, `compute_behavior_fingerprint`, `validate_privacy_boundary`, and pure Python parameterized SQLite persistence.
+  - `src/system_mind/applications/profile.py`: Extended `ApplicationProfileEngine` with `save_behaviour_baseline`, `get_behaviour_baseline`, `list_behaviour_baselines`, `record_behaviour_observation`, `get_behaviour_observations`, `get_behaviour_summary`, `freeze_behaviour_baseline`, and `evaluate_behaviour_protection`.
+  - `src/system_mind/applications/__init__.py`: Exported all behavior baseline models, facets, enums, manager, and helper functions.
+  - `src/system_mind/packaging/application_behaviour.py`: Packaging and safety invariant validator `ApplicationBehaviourValidator` and audit record `ApplicationBehaviourAuditResult`.
+  - `src/system_mind/packaging/__init__.py`: Exported `ApplicationBehaviourAuditResult` and `ApplicationBehaviourValidator`.
+  - `tools/detect_application_behaviour.py`: Developer CLI tool (`chmod +x`) supporting `--audit`, `--mock`, `--list-baselines`, `--profile`, `--summary`, `--freeze`, `--observe`, `--check-protection`, `--db-path`, and `--json`.
+  - `tools/README.md`: Documented `tools/detect_application_behaviour.py`.
+  - `tests/test_application_behaviour.py`: 13 comprehensive unit, contract, safety-critical, and integration tests covering taxonomy validation, facet contracts, fingerprint determinism, universal `scan_proves_safe = False` check constraints and dataclass enforcement (SC-03), component ownership sovereignty under SC-02, non-surveillance boundary rejection (SC-04), AST zero-ambient-shell safety (SC-01), lifecycle state machine, empirical observation ingestion, foreign key cascade, migration 0034 rollback/reapply, and packaging audit.
+  - `docs/DECISION_LOG.md`: Formalized ADR-114 (*Application Behaviour Baseline Records Architecture*).
+  - `docs/PROJECT_STATE.md`: Synchronized current day state to Day 103 awaiting review with 1,230 passed polyglot tests.
+  - `docs/DAILY_LOG.md`: Recorded Day 103 execution log, commands, tests, and security limitations.
+  - `docs/BLOCKERS.md`: Updated blocker log for Day 103.
+  - `.project-state/current_day.json`: Set status to `awaiting_review` with `current_day: 103`.
+- **Commands Executed & Real Results:**
+  - `python3 tools/detect_application_behaviour.py --audit`: All packaging, module inventories, AST safety, and charter invariants PASSED (exit code 0).
+  - `python3 tools/detect_application_behaviour.py --mock`: Generated deterministic mock behavior baselines across VS Code, Chrome, Calculator, and Cargo CLI (exit code 0).
+  - `python3 tools/detect_application_behaviour.py --profile`: Emitted detailed behavioral baseline for profile URN (exit code 0).
+  - `python3 tools/detect_application_behaviour.py --summary`: Emitted summarized behavioral metrics from view (exit code 0).
+  - `python3 tools/detect_application_behaviour.py --check-protection urn:system_mind:app:default:com.google.Chrome`: Evaluated baseline mutation protection -> BLOCKED (SC-02) for USER_MANAGED component (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -v tests/test_application_behaviour.py`: 13 passed in 1.74s (exit code 0).
+  - `cargo test --workspace`: 100 passed in 0.09s (exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed in 0.00s (exit code 0).
+  - `python3 tools/test_runner.py --frontend`: 5 passed in 0.56s (exit code 0).
+  - `python3 tools/check_secrets.py`: Scanned 1,050 text files, 0 leaks detected (exit code 0).
+  - `python3 tools/lint.py --all`: All Python syntax, AST safety, TypeScript presentation safety, Rust static analysis, and secret leak checks PASSED (exit code 0).
+  - `python3 tools/ci_runner.py all`: Full 5-stage CI pipeline executed cleanly (exit code 0).
+- **Security & Platform Limitations:**
+  - Component Ownership Sovereignty Protection (`SC-02` / `INV-BEHAV-03`): Behavior baselines for `USER_MANAGED` and `VENDOR_MANAGED` applications inherit `is_user_managed_protected = True`. Autonomous agents are barred from modifying, mutating, or deleting user application baselines (`is_autonomous_mutation_allowed = False`).
+  - Universal 'Scan != Safe' Invariant (`SC-03` / `INV-BEHAV-04`): Enforced at SQLite schema level (`CHECK (scan_proves_safe = 0)` on `application_behaviour_baselines` and `application_behaviour_observations`), view level (`0 as scan_proves_safe` in `v_application_behaviour_summary`), and Python dataclasses (`scan_proves_safe: bool = False`). Establishing an empirical behavior baseline records operational normalcy, never code safety or vulnerability immunity.
+  - Non-Surveillance Privacy Boundary (`SC-04` / `INV-BEHAV-05`): `validate_privacy_boundary` restricts behavioral tracking strictly to application bundles, system frameworks, and application support directories, strictly forbidding inspection of personal user directories (`~/Documents`, `~/Desktop`, `~/Downloads`, `~/.ssh`) or user document formats (`.docx`, `.pdf`, `.pages`), with zero packet payload capture, screen capture, or keystroke recording.
+  - Zero Ambient Shell Authority (`SC-01` / `INV-BEHAV-06`): All baseline accumulation, statistical modeling, fingerprinting, and database queries execute in pure Python using parameterized SQLite without spawning shell processes (`lsof`, `netstat`, `ps`, `bash`).
+- **Status:** Awaiting human review before advancing tracker to Day 104.
+
+## Day 103 - Human reviewed complete
+
+- Reviewed summary: Create application behaviour baseline records with ApplicationBehaviourBaselineManager, multi-facet empirical modeling, ownership sovereignty protection (SC-02), migration 0034, CLI, 1230 passed tests (1123 Python + 102 Rust + 5 TypeScript), and ADR-114
+- Test evidence: python3 tools/ci_runner.py all (passed in 135.28s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend (5 passed) && PYTHONPATH=src python3 -m pytest -q tests/ (1123 passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-25T14:20:17+05:30
+
+
+## Day 104 — 2026-11-25 (Awaiting Human Review)
+- **Objective:** Detect deviations from baseline without automatically blocking benign changes. Understand installed applications, ownership, publishers, dependencies, permissions and observed behaviour without invasive user surveillance.
+- **Phase:** Application profiling and runtime boundaries (Days 091-115)
+- **Branch:** `develop`
+- **Changed / Created Files:**
+  - `docs/design/DAY_104_DETECT_BEHAVIOUR_DEVIATIONS_WITHOUT_BLOCKING.md`: Architectural design note for Day 104 defining invariants INV-DEV-01 through INV-DEV-08, multi-facet deviation coverage, anomaly scoring, and non-blocking triage.
+  - `src/system_mind/database/migrations/0035_application_behaviour_deviations.sql`: SQLite database migration creating `application_behaviour_deviations` with check constraints `CHECK (scan_proves_safe = 0)` and `CHECK (is_autonomous_blocking_allowed = 0)`, foreign key cascade, covering indexes, and view `v_application_deviation_summary`.
+  - `src/system_mind/applications/behaviour_deviation.py`: Core deviation engine defining `ApplicationDeviationDetector`, `BehaviourDeviationRecord`, `DeviationCategory`, `DeviationSeverity`, `DeviationVerdict`, and non-blocking evaluation methods.
+  - `src/system_mind/applications/profile.py`: Enhanced `ApplicationProfileEngine` with `evaluate_behaviour_deviation()`, `get_application_deviations()`, `get_deviation_summary()`, `evaluate_blocking_sovereignty()`, and URN-aware `get_profile()`.
+  - `src/system_mind/applications/models.py`: Added `is_user_managed_protected` convenience property to `ApplicationProfile`.
+  - `src/system_mind/applications/__init__.py`: Exported Day 104 classes (`ApplicationDeviationDetector`, `BehaviourDeviationRecord`, `DeviationCategory`, `DeviationSeverity`, `DeviationVerdict`).
+  - `src/system_mind/packaging/application_deviations.py`: Packaging validator `ApplicationDeviationValidator` and audit result model `ApplicationDeviationAuditResult`.
+  - `src/system_mind/packaging/__init__.py`: Exported `ApplicationDeviationAuditResult` and `ApplicationDeviationValidator`.
+  - `src/system_mind/packaging/ci_checks.py`: Increased dry-run timeout to 30s to prevent timeout under parallel full-suite load.
+  - `tools/detect_application_deviations.py`: Developer CLI tool (`chmod +x`) supporting `--audit`, `--mock`, `--eval-obs`, `--list-deviations`, `--summary`, `--check-protection`, `--db-path`, and `--json`.
+  - `tools/README.md`: Documented `tools/detect_application_deviations.py`.
+  - `tests/test_application_deviations.py`: 15 comprehensive unit, contract, safety-critical, and integration tests covering taxonomies, invariants (SC-02, SC-03, SC-04, INV-DEV-01), multi-facet detection, benign adaptation vs suspicious anomaly classification, AST safety (SC-01), foreign key cascade, migration rollback/reapply, profile engine integration, and packaging audit.
+  - `docs/DECISION_LOG.md`: Formalized ADR-115 (*Application Behavioural Deviation Detection Without Disruptive Blocking Architecture*).
+  - `docs/PROJECT_STATE.md`: Synchronized current day state to Day 104 awaiting review with 1,245 passed polyglot tests.
+  - `docs/DAILY_LOG.md`: Recorded Day 104 execution log, commands, tests, and security limitations.
+  - `docs/BLOCKERS.md`: Updated blocker log for Day 104.
+  - `.project-state/current_day.json`: Set status to `awaiting_review` with `current_day: 104`.
+- **Commands Executed & Real Results:**
+  - `python3 tools/detect_application_deviations.py --audit`: All packaging, module inventories, AST safety, and charter invariants PASSED (exit code 0).
+  - `python3 tools/detect_application_deviations.py --mock`: Generated deterministic mock deviations across VS Code, Calculator, and Chrome (exit code 0).
+  - `python3 tools/detect_application_deviations.py --check-protection urn:system_mind:app:default:com.microsoft.VSCode`: Evaluated non-blocking sovereignty -> BLOCKED autonomous blocking under SC-02 / INV-DEV-01 (exit code 0).
+  - `python3 tools/detect_application_deviations.py --summary urn:system_mind:app:default:com.microsoft.VSCode`: Emitted behavioral deviation summary metrics from view (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -v tests/test_application_deviations.py`: 15 passed in 18.28s (exit code 0).
+  - `cargo test --workspace`: 100 passed in 0.09s (exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed in 0.00s (exit code 0).
+  - `python3 tools/test_runner.py --frontend`: 5 passed in 0.56s (exit code 0).
+  - `python3 tools/check_secrets.py`: Scanned 1,061 text files, 0 leaks detected (exit code 0).
+  - `python3 tools/lint.py --all`: All Python syntax, AST safety, TypeScript presentation safety, Rust static analysis, and secret leak checks PASSED (exit code 0).
+  - `python3 tools/ci_runner.py all`: Full 5-stage CI pipeline executed cleanly in 879.73s (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -q tests/`: 1,138 passed in 460.54s (exit code 0).
+- **Security & Platform Limitations:**
+  - Non-Disruptive Operational Guarantee (`INV-DEV-01`): Autonomous process killing, suspension, network cutting, or throttling is strictly prohibited (`is_autonomous_blocking_allowed = False`). Detected deviations generate structured, contextualized observations for operator review without disrupting running software.
+  - Component Ownership Sovereignty Protection (`SC-02` / `INV-DEV-02`): User-managed applications inherit `is_user_managed_protected = True`. Autonomous agents are barred from taking disruptive enforcement actions against user software.
+  - Universal 'Scan != Safe' Invariant (`SC-03` / `INV-DEV-03`): Enforced at SQLite schema check constraint level (`CHECK (scan_proves_safe = 0)` on `application_behaviour_deviations`), view level (`0 AS scan_proves_safe` in `v_application_deviation_summary`), and Python dataclasses (`scan_proves_safe: bool = False`). Zero deviations or benign classification records empirical consistency, never that an application is benign, malware-free, or trustworthy.
+  - Non-Surveillance Privacy Boundary (`SC-04` / `INV-DEV-04`): `validate_privacy_boundary` restricts inspection to application bundles, system frameworks, and support directories; strictly prohibits reading personal user folders (`~/Documents`, `~/Desktop`, `~/Downloads`, `~/.ssh`) and user document formats (`.docx`, `.pdf`, `.pages`). Zero packet payload capture, screen capture, or keystroke recording.
+  - Zero Ambient Shell Authority (`SC-01` / `INV-DEV-05`): Pure Python comparison algorithms and parameterized SQLite queries without invoking shell utilities (`lsof`, `kill`, `pkill`, `launchctl`).
+- **Status:** Awaiting human review before advancing tracker to Day 105.
+
+## Day 104 - Human reviewed complete
+
+- Reviewed summary: Detect deviations from baseline without automatically blocking benign changes with ApplicationDeviationDetector, non-disruptive operational guarantee (INV-DEV-01), component ownership sovereignty (SC-02), universal scan_proves_safe=False (SC-03), privacy boundary (SC-04), migration 0035, CLI, 1245 passed tests (1138 Python + 102 Rust + 5 TypeScript), and ADR-115
+- Test evidence: python3 tools/ci_runner.py all (passed in 879.73s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend (5 passed) && PYTHONPATH=src python3 -m pytest -q tests/ (1138 passed in 460.54s) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-25T15:14:17+05:30
+
+## Day 105 — 2026-11-25 (Awaiting Human Review)
+- **Objective:** Build an application profile detail API. Understand installed applications, ownership, publishers, dependencies, permissions and observed behaviour without invasive user surveillance.
+- **Phase:** Application profiling and runtime boundaries (Days 091-115)
+- **Branch:** `develop`
+- **Changed / Created Files:**
+  - `docs/design/DAY_105_APPLICATION_PROFILE_DETAIL_API.md`: Architectural design note for Day 105 defining invariants INV-API-01 through INV-API-08, composite models, relational views, wire routes, and privacy boundaries.
+  - `src/system_mind/database/migrations/0036_application_profile_detail_catalog.sql`: SQLite database migration creating pre-aggregated catalog views `v_application_inventory_overview` and `v_application_inventory_metrics` with `0 AS scan_proves_safe`, `is_user_managed_protected`, and `COALESCE` null-safety.
+  - `src/system_mind/applications/profile_api.py`: Unified API service aggregating all 11 previous profiling facets into composite models `ApplicationProfileDetail`, `ApplicationProfileSummary`, `ApplicationInventoryMetrics`, `ApplicationProfileQueryRequest`, and `ApplicationProfileQueryResponse`, with `handle_api_request()` wire protocol handler.
+  - `src/system_mind/applications/profile.py`: Integrated `get_profile_detail()`, `list_inventory_overview()`, and `get_inventory_metrics()` on `ApplicationProfileEngine`.
+  - `src/system_mind/applications/__init__.py`: Exported Day 105 classes (`ApplicationProfileDetail`, `ApplicationProfileDetailApi`, `ApplicationProfileQueryRequest`, `ApplicationProfileQueryResponse`, `ApplicationProfileSummary`, `ApplicationInventoryMetrics`).
+  - `src/system_mind/api/server.py`: Bound `effective_profile_api` to `SystemMindHttpHandler` in `create_api_server()` with wire routes `GET /api/v1/applications/profiles`, `GET /api/v1/applications/profile`, and `GET /api/v1/applications/summary`.
+  - `src/system_mind/packaging/application_profile_api.py`: Packaging validator `ApplicationProfileApiValidator` and audit result model `ApplicationProfileApiAuditResult`.
+  - `src/system_mind/packaging/__init__.py`: Exported `ApplicationProfileApiAuditResult` and `ApplicationProfileApiValidator`.
+  - `tools/detect_application_profile_detail.py`: Executable developer CLI tool (`chmod +x`) supporting `--audit`, `--mock`, `--get`, `--list`, `--summary`, `--filter-ownership`, `--search`, `--db-path`, and `--json`.
+  - `tools/README.md`: Documented `tools/detect_application_profile_detail.py`.
+  - `apps/desktop/src/types/api.ts`: Added TypeScript interfaces `ApplicationProfileSummary`, `ApplicationInventoryMetrics`, `ApplicationProfileDetail`, `ApplicationProfileQueryResponse`.
+  - `apps/desktop/src/services/client.ts`: Added `getApplicationProfiles()`, `getApplicationProfileDetail()`, and `getApplicationInventoryMetrics()`.
+  - `apps/desktop/src/__tests__/client.test.ts`: Added 3 tests verifying offline handling of application profile API endpoints (8 passed tests total).
+  - `tests/test_application_profile_api.py`: 18 comprehensive unit, contract, safety-critical, and integration tests covering 360-degree composition, invariants (SC-01, SC-02, SC-03, SC-04, INV-API-04), lookup by URN/app_id, filtering, pagination, metrics aggregation, JSON export, wire request handling, mutating request rejection, live HTTP server, migration 0036 views/rollback, validator audit, and CLI execution.
+  - `docs/DECISION_LOG.md`: Formalized ADR-116 (*Unified Application Profile Detail API and Relational Inventory Indexing*).
+  - `docs/PROJECT_STATE.md`: Synchronized current day state to Day 105 awaiting review with 1,266 passed polyglot tests.
+  - `docs/DAILY_LOG.md`: Recorded Day 105 execution log, commands, tests, and security limitations.
+  - `docs/BLOCKERS.md`: Updated blocker log for Day 105.
+  - `.project-state/current_day.json`: Set status to `awaiting_review` with `current_day: 105`.
+- **Commands Executed & Real Results:**
+  - `python3 tools/detect_application_profile_detail.py --audit`: All packaging, module inventories, AST safety, and charter invariants PASSED (exit code 0).
+  - `python3 tools/detect_application_profile_detail.py --mock`: Generated and seeded deterministic mock profiles across VS Code, Finder, Chrome, and Calculator (exit code 0).
+  - `python3 tools/detect_application_profile_detail.py --summary`: Displayed global application inventory metrics with scan_proves_safe=False (exit code 0).
+  - `python3 tools/detect_application_profile_detail.py --list`: Displayed paginated application inventory overview table (exit code 0).
+  - `python3 tools/detect_application_profile_detail.py --get com.microsoft.VSCode`: Emitted complete 360-degree application profile detail (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -v tests/test_application_profile_api.py`: 18 passed in 6.56s (exit code 0).
+  - `cargo test --workspace`: 100 passed in 3.49s (exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed in 0.00s (exit code 0).
+  - `python3 tools/test_runner.py --frontend`: 8 passed in 0.70s (exit code 0).
+  - `python3 tools/check_secrets.py`: Scanned 1,067 text files, 0 leaks detected (exit code 0).
+  - `python3 tools/lint.py --all`: All Python syntax, AST safety, TypeScript presentation safety, Rust static analysis, and secret leak checks PASSED (exit code 0).
+  - `python3 tools/ci_runner.py all`: Full 5-stage CI pipeline executed cleanly in 188.44s (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -q tests/`: 1,156 passed in 162.10s (exit code 0).
+- **Security & Platform Limitations:**
+  - Unified 360-Degree Profile Composition (`INV-API-06`): Aggregates all 11 previous profiling facets (catalog profile, ownership history, version history, dependencies, footprint summary, process associations, resource baselines, permissions/entitlements, purpose classification, user tags/workflow context, behavior baselines, and empirical deviations) into a single structured contract.
+  - Non-Surveillance Privacy Boundary (`SC-04` / `INV-API-01`): `validate_privacy_boundary` restricts metadata strictly to system and application structures; personal user folders (`~/Documents`, `~/Desktop`, `~/Downloads`, `~/.ssh`) and personal documents (`.docx`, `.pdf`, `.pages`) are strictly prohibited, with zero keystroke capture, screen scraping, or packet inspection.
+  - Universal 'Scan != Safe' Invariant (`SC-03` / `INV-API-02`): Enforced at SQLite view level (`0 AS scan_proves_safe`), Python dataclasses (`scan_proves_safe: bool = False`), and wire response envelopes. A complete profile detail records structural, cryptographic, and behavioral telemetry, never that an application is safe, benign, or immune to exploitation.
+  - Component Ownership Sovereignty Protection (`SC-02` / `INV-API-03`): Applications belonging to `USER_MANAGED` and `VENDOR_MANAGED` tiers inherit `is_user_managed_protected = True` and `is_excluded_from_autonomous_updates = True`, guaranteeing user sovereignty in UI displays and API contracts.
+  - Non-Disruptive Read-Only Guarantee (`INV-API-04` / `INV-DEV-01`): The API service is strictly read-only (`is_mutating = False`). Any mutating request is rejected with RFC 7807 error `E2001_CHARTER_INVARIANT_BREACH`, and `is_autonomous_blocking_allowed = False` is mandated across all detail contracts.
+  - Zero Ambient Shell Authority (`SC-01` / `INV-API-05`): Pure Python and parameterized SQLite queries without invoking shell utilities (`lsof`, `kill`, `launchctl`, `sh`), verified by AST safety analysis.
+- **Status:** Awaiting human review before advancing tracker to Day 106.
+
+## Day 105 - Human reviewed complete
+
+- Reviewed summary: Build an application profile detail API with ApplicationProfileDetailApi, composite 360-degree models, high-performance relational views (v_application_inventory_overview, v_application_inventory_metrics), non-surveillance boundary (SC-04), universal scan_proves_safe=False (SC-03), component ownership sovereignty (SC-02), non-disruptive read-only guarantee (INV-API-04), wire HTTP server routes, polyglot frontend types/client, migration 0036, CLI, 1266 passed tests (1156 Python + 102 Rust + 8 TypeScript), and ADR-116
+- Test evidence: python3 tools/ci_runner.py all (passed in 188.44s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend (8 passed) && PYTHONPATH=src python3 -m pytest -q tests/ (1156 passed in 162.10s) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-25T16:43:44+05:30
+
+## Day 106 — 2026-11-25 (Awaiting Human Review)
+- **Objective:** Build application inventory and profile UI. Understand installed applications, ownership, publishers, dependencies, permissions and observed behaviour without invasive user surveillance.
+- **Phase:** Application profiling and runtime boundaries (Days 091-115)
+- **Branch:** `develop`
+- **Changed / Created Files:**
+  - `docs/design/DAY_106_APPLICATION_INVENTORY_AND_PROFILE_UI.md`: Architectural design note defining invariants `INV-UI-01` through `INV-UI-07`, component layout, inputs/outputs, permissions, and honest `OFFLINE`/`ERROR`/`UNSUPPORTED`/`MOCK_ONLY` state behavior.
+  - `src/system_mind/applications/profile_api.py`: Fixed `ApplicationProfileDetail.to_dict()` dict serialization for `version_history`, fixed `list_resource_baselines(app_id=profile.app_id)` lookup in `get_profile_detail()`, and added `ApplicationProfileDetailApi.create_ephemeral_mock_api()` covering all 3 ownership tiers and 11 facets.
+  - `src/system_mind/api/server.py`: Added `_get_profile_api(use_mock)` and `?mock=1` query support + `mock_mode` field across `/api/v1/applications/profiles`, `/api/v1/applications/profile`, and `/api/v1/applications/summary`.
+  - `apps/desktop/src/types/api.ts`: Added `mock_mode?: boolean`, all 11 facet DTO interfaces, refined `ApplicationProfileDetail`, and filter/tab/state types (`ApplicationProfileQueryParams`, `ApplicationInventoryFilterState`, `ApplicationSortField`, `ApplicationSortDirection`, `ApplicationDetailFacetTab`, `InventoryUiViewState`).
+  - `apps/desktop/src/services/client.ts`: Updated `getApplicationProfiles`, `getApplicationProfileDetail`, and `getApplicationInventoryMetrics` with filter/mock query serialization and HTTP 4xx/5xx RFC 7807 error envelope preservation.
+  - `apps/desktop/src/services/applicationInventoryModel.ts`: Implemented pure TypeScript view-model helpers (`APPLICATION_DETAIL_TABS`, `DEFAULT_INVENTORY_FILTER`, `filterProfilesLocally`, `sortProfiles`, `buildProfileQueryParams`, `deriveInventoryUiState`, `evaluateSovereigntyDisplay`, `evaluateScanNotSafeNotice`, `formatSignatureProvenance`, `formatDeviationBadge`, `isPersonalSurveillancePath`, `sanitizePathForDisplay`, `formatBytes`, `formatConfidence`, `serializeDetailExportPayload`).
+  - `apps/desktop/src/services/mockCatalog.ts`: Added opt-in offline `MOCK_ONLY` simulation catalog (`MOCK_APPLICATION_METRICS`, `MOCK_APPLICATION_SUMMARIES`, `getMockApplicationDetail`).
+  - `apps/desktop/src/components/ApplicationInventoryView.tsx`: Built metrics summary strip, search/ownership/signature/deviation/protection filter toolbar, sortable keyboard-accessible inventory grid, pagination, honest offline/error/unsupported banners, and explicit `MOCK_ONLY` preview toggle.
+  - `apps/desktop/src/components/ApplicationProfileDetailPanel.tsx`: Built 7-tab 360-degree profile inspector across all 11 facets with ownership protection shield, `Scan != Safe` notice, non-blocking deviation strip, raw JSON viewer, and Blob download (`handleDownloadJson`).
+  - `apps/desktop/src/App.tsx`: Integrated `"applications"` tab rendering `ApplicationInventoryView` and added Overview summary navigation card.
+  - `apps/desktop/src/styles/index.css`: Added accessible dark-mode UI styles for metrics grid, filters, sortable table, protection/safety badges, tabs, and detail drawer.
+  - `src/system_mind/packaging/application_inventory_ui.py` & `src/system_mind/packaging/__init__.py`: Added and exported `ApplicationInventoryUiValidator` and `ApplicationInventoryUiAuditResult`.
+  - `tools/detect_application_inventory_ui.py` & `tools/README.md`: Created and documented executable UI auditor CLI (`--audit`, `--mock-http-check`, `--json`).
+  - `apps/desktop/src/__tests__/applicationInventory.test.ts`: Added 10 TypeScript unit/contract tests executed natively under Node 22 `--experimental-strip-types` (18 total TS tests passing).
+  - `tests/test_application_inventory_ui.py`: Added 7 Python packaging, AST safety, live loopback HTTP `?mock=1`, and CLI integration tests.
+  - `docs/DECISION_LOG.md`, `docs/PROJECT_STATE.md`, `docs/BLOCKERS.md`, `docs/DAILY_LOG.md`, `.project-state/current_day.json`: Formalized ADR-117, recorded verification evidence, and set Day 106 to `awaiting_review`.
+- **Commands Executed & Real Results:**
+  - `python3 tools/detect_application_inventory_ui.py --audit --mock-http-check`: All 7 UI packaging/safety/alignment checks PASSED (`Scan Proves Safe: False`), and Ephemeral Loopback HTTP `?mock=1` Wire Check PASSED across `/applications/summary`, `/applications/profiles`, and `/applications/profile?id=com.microsoft.VSCode` (5 profiles, all facets populated; exit code 0).
+  - `python3 tools/test_runner.py --frontend --verbose`: Frontend Desktop Suite PASSED in 0.77s (`# tests 18`, `# suites 2`, `# pass 18`, `# fail 0`, `# skipped 0`; exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -q tests/test_application_inventory_ui.py tests/test_application_profile_api.py tests/test_frontend_scaffold.py`: 35 passed in 11.32s (exit code 0).
+  - `cargo test --workspace`: 100 passed (`3 + 4 + 13 + 80`, exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed (`test_window_geometry_invariants`, `test_shell_security_invariants`; exit code 0).
+  - `python3 tools/check_secrets.py`: Scanned 1,076 text files, 0 secret leaks detected (exit code 0).
+  - `python3 tools/lint.py --all`: Python syntax, AST `SC-01` safety, TypeScript presentation boundary safety, Rust static analysis, and secret scan PASSED (1,076 files scanned; exit code 0).
+  - `python3 tools/ci_runner.py all`: All 5 CI stages (`dependency-review`, `lint-and-ast-safety`, `schemas-parity-check`, `database-migrations`, `polyglot-tests`) PASSED in 219.58s (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -q tests/`: 1,163 passed in 163.36s (exit code 0).
+  - `(cd apps/desktop && npm run build)`: Exited 127 (`sh: tsc: command not found`) because `apps/desktop/node_modules` is not installed on the clean host (documented as an unrun bundler step in `docs/BLOCKERS.md`).
+- **Security & Platform Limitations:**
+  - Zero Ambient Shell & Webview Sandbox (`SC-01` / `INV-UI-01`): Verified banned package/sink absence (`child_process`, `execa`, `shelljs`, `sudo-prompt`, `node-pty`, `ffi-napi`, `eval(`, `new Function(`, `dangerouslySetInnerHTML`) in `apps/desktop/src`.
+  - Component Ownership Sovereignty (`SC-02` / `INV-UI-03`): Explicit protection banners shown for `USER_MANAGED` and `VENDOR_MANAGED` software; autonomous updates and blocking disabled.
+  - Universal `Scan != Safe` (`SC-03` / `INV-UI-02`): Enforced across UI notices and wire responses; notarized/no-drift never claims safety proof.
+  - Client Privacy Boundary (`SC-04` / `INV-UI-05`): `isPersonalSurveillancePath` and `sanitizePathForDisplay` redact personal folders and personal document formats in browser display.
+  - Bundler / Runtime Limitation: Live Tauri WebView rendering and `tsc && vite build` were not executed because `apps/desktop/node_modules` is absent on this clean host; visual layout and full browser DOM click interactions require manual verification after frontend dependency installation.
+- **Status:** Awaiting human review before advancing tracker to Day 107.
+
+## Day 106 - Human reviewed complete
+
+- Reviewed summary: Build sandboxed application inventory and 360-degree profile UI with ApplicationInventoryView, ApplicationProfileDetailPanel, pure TypeScript view-model guards (SC-01..SC-04, INV-UI-01..INV-UI-07), opt-in MOCK_ONLY catalog & backend ?mock=1 routes, profile_api.py serializer/resource-baseline fixes, ApplicationInventoryUiValidator, CLI auditor, 1283 passed tests (1163 Python + 102 Rust + 18 TypeScript), and ADR-117
+- Test evidence: python3 tools/ci_runner.py all (passed in 160.67s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend --verbose (18 passed in 0.68s) && PYTHONPATH=src python3 -m pytest -q tests/ (1163 passed in 164.74s) && python3 tools/detect_application_inventory_ui.py --audit --mock-http-check (passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-25T17:50:02+05:30
+
+## Day 107 — 2026-11-25 (Awaiting Human Review)
+- **Objective:** Add privacy controls for usage metadata collection. Understand installed applications, ownership, publishers, dependencies, permissions and observed behaviour without invasive user surveillance.
+- **Phase:** Application context intelligence (Days 091-110)
+- **Branch:** `develop`
+- **Changed / Created Files:**
+  - `docs/design/DAY_107_PRIVACY_CONTROLS_USAGE_METADATA.md`: Architectural design specification defining `INV-PRIV-APP-01` through `INV-PRIV-APP-08`, tiered modes, hard-blocked surveillance categories, purge/retention semantics, and unsupported-platform/TCC fallback contracts.
+  - `src/system_mind/database/migrations/0037_application_usage_privacy_controls.sql`: Reversible SQLite migration creating `usage_privacy_policies`, `usage_privacy_redaction_events`, covering indexes, and `v_application_privacy_posture` view with `CHECK (scan_proves_safe = 0)` and `0 AS scan_proves_safe`.
+  - `src/system_mind/applications/usage_privacy.py` & `src/system_mind/applications/__init__.py`: Implemented and exported `UsagePrivacyController`, `UsagePrivacyPolicy`, `UsagePrivacyMode`, `UsageTelemetryFacet`, `ProhibitedSurveillanceCategory`, `PlatformPrivacyCapabilityStatus`, `UsageCollectionDecision`, `UsagePrivacyFilterResult`, `UsageMetadataPurgeResult`, `UsagePrivacySummary`, and shared `SC-04` validation helpers reusing `MacPrivacyFilter` and `sanitize_command_line`.
+  - `src/system_mind/applications/profile_api.py`: Bound `privacy_controller` on `ApplicationProfileDetailApi`, enforced `OFF_EXCLUDED` and `AGGREGATE_ONLY` filtering in `get_profile_detail()` and `list_profiles()`, added `privacy_posture` to `ApplicationProfileDetail`, and enforced privacy filtering in `export_profile_json()` and `handle_api_request()`.
+  - `src/system_mind/api/server.py`: Wired `GET /api/v1/applications/privacy` and `POST /api/v1/applications/privacy` (requiring `idempotency_key` (`400 E3003`), supporting `update_policy` and `purge_usage_metadata`, returning `403 E2001_CHARTER_INVARIANT_BREACH` on prohibited surveillance facets).
+  - `apps/desktop/src/types/api.ts`, `apps/desktop/src/services/client.ts`, `apps/desktop/src/services/applicationInventoryModel.ts`, `apps/desktop/src/services/mockCatalog.ts`, `apps/desktop/src/components/ApplicationInventoryView.tsx`, `apps/desktop/src/components/ApplicationProfileDetailPanel.tsx`: Added interactive global & per-app privacy controls, retention selector, purge usage button, hard-blocked surveillance notice, privacy posture badges, and typed client methods (`getUsagePrivacy`, `updateUsagePrivacy`).
+  - `src/system_mind/packaging/usage_privacy.py` & `src/system_mind/packaging/__init__.py`: Created and exported `UsagePrivacyValidator` and `UsagePrivacyAuditResult`.
+  - `tools/detect_usage_privacy.py` & `tools/README.md`: Created executable CLI auditor/controller (`chmod +x`) supporting `--audit`, `--summary`, `--get`, `--set-mode`, `--purge`, `--scrub`, `--mock`, `--mock-http-check`, and `--json`.
+  - `tests/test_usage_privacy_controls.py` & `apps/desktop/src/__tests__/applicationInventory.test.ts`: Added 7 Python tests and 2 TypeScript tests (20 total TS tests) verifying all invariants, redaction modes, profile API privacy enforcement, ownership-safe purging, retention pruning, migration 0037 rollback, unsupported/denied-TCC degradation, HTTP routes, packaging validator, CLI, and UI client methods.
+  - `docs/DECISION_LOG.md`, `docs/PROJECT_STATE.md`, `docs/BLOCKERS.md`, `docs/DAILY_LOG.md`, `.project-state/current_day.json`: Formalized ADR-118 and set Day 107 to `awaiting_review`.
+- **Commands Executed & Real Results:**
+  - `python3 tools/detect_usage_privacy.py --audit --mock --summary --mock-http-check`: Audit Status PASSED across all checks (`Scan Proves Safe: False`), summary generated, Loopback HTTP `GET`/`POST /api/v1/applications/privacy` PASSED (exit code 0).
+  - `python3 tools/ci_runner.py all`: All 5 CI stages PASSED in 181.98s (exit code 0).
+  - `cargo test --workspace`: 100 passed (`3 + 4 + 13 + 80`, exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed (exit code 0).
+  - `python3 tools/test_runner.py --frontend --verbose`: 20 passed, 0 failed in 0.37s (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -q tests/`: 1,170 passed in 145.55s (exit code 0).
+  - `python3 tools/check_secrets.py` & `python3 tools/lint.py --all`: Scanned 1,082 text files cleanly with 0 secret leaks or AST violations (exit code 0).
+  - `(cd apps/desktop && npm run build)`: Exited 127 (`sh: tsc: command not found`) because `apps/desktop/node_modules` is absent on this clean host.
+- **Security & Platform Limitations:**
+  - Zero Ambient Shell (`SC-01` / `INV-PRIV-APP-01`): Pure Python + parameterized SQL + sandboxed TS presentation layer with zero shell execution or OS setting mutations.
+  - Component Ownership Sovereignty (`SC-02` / `INV-PRIV-APP-02`): Usage opt-out and metadata purging leave structural `application_profiles`, binaries, and `is_excluded_from_autonomous_updates` untouched.
+  - Universal `Scan != Safe` (`SC-03` / `INV-PRIV-APP-03`): Enforced at table `CHECK (scan_proves_safe = 0)`, view, dataclass, API, and UI levels.
+  - Permanent Surveillance Block (`SC-04` / `NG-02` / `NG-06`): Keystrokes, screen OCR, clipboard, browser history, raw packet payloads, personal folders, and personal documents are strictly blocked and unconfigurable.
+  - Platform / Bundler Limits: Non-macOS targets and unentitled TCC probes degrade honestly to `UNSUPPORTED` / `DENIED_TCC`; Vite/TypeScript bundle build (`tsc && vite build`) remains unrun without `apps/desktop/node_modules`.
+- **Status:** Awaiting human review before advancing tracker to Day 108.
+
+## Day 107 - Human reviewed complete
+
+- Reviewed summary: Add privacy controls for usage metadata collection with UsagePrivacyController, tiered modes (OFF_EXCLUDED, AGGREGATE_ONLY, STRICT_MINIMAL, BALANCED_PSEUDONYMIZED), hard-blocked surveillance categories (SC-04/NG-02), SC-02 ownership-preserving purge & retention pruning, GET/POST /api/v1/applications/privacy routes, Profile API & desktop UI integration, migration 0037, UsagePrivacyValidator, CLI auditor, 1292 passed tests (1170 Python + 102 Rust + 20 TypeScript), and ADR-118
+- Test evidence: python3 tools/ci_runner.py all (passed in 171.19s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend --verbose (20 passed in 0.63s) && PYTHONPATH=src python3 -m pytest -q tests/ (1170 passed in 147.69s) && python3 tools/detect_usage_privacy.py --audit --mock --summary --mock-http-check (passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-26T10:04:07+05:30
+
+## Day 108 — 2026-11-26 (Awaiting Human Review)
+- **Objective:** Test renamed, unsigned and partially installed applications. Understand installed applications, ownership, publishers, dependencies, permissions and observed behaviour without invasive user surveillance.
+- **Phase:** Application context intelligence (Days 091-110)
+- **Branch:** `develop`
+- **Changed / Created Files:**
+  - `docs/design/DAY_108_RENAMED_UNSIGNED_PARTIAL_APPLICATIONS.md`: Architectural design specification defining `INV-ANOM-01` through `INV-ANOM-06`, hardened gaps closed in `gui_inventory.py`, and I/O/permission/unsupported-platform degradation matrix.
+  - `src/system_mind/applications/gui_inventory.py`: Hardened `classify_ownership_and_category()` so spoofed `com.apple.*` bundles outside `/System/` fail safe to `USER_MANAGED` (`is_excluded_from_autonomous_updates = True`); fixed `scan_single_bundle()` so missing `Contents/_CodeSignature` defaults honestly to `SignatureStatus.UNSIGNED` / `SigningAuthority.UNKNOWN`; populated anomaly metadata (`bundle_folder_name`, `declared_plist_name`, `is_renamed_bundle`, `has_code_signature`, `executable_exists`, `is_partial_install`, `install_completeness`, `spoofed_system_bundle_id`); extended `compute_deltas()` to track `install_path`, `display_name`, and `install_completeness` transitions.
+  - `src/system_mind/applications/anomalous_apps.py` & `src/system_mind/applications/__init__.py`: Created and exported `ApplicationAnomalyInspector`, `ApplicationAnomalyCategory`, `AnomalySeverity`, `AnomalousApplicationFinding`, and `AnomalousApplicationReport` for static inspection of renamed bundles, spoofed Apple IDs, unsigned/adhoc/broken-seal bundles, `.appdownload`/`.partial`/`.download` stubs, missing/corrupt `Info.plist`, missing/truncated executables, unreadable bundles (`PermissionError`), `SC-03` `scan_proves_safe=False`, and `SC-04` `validate_usage_path_boundary` guards.
+  - `src/system_mind/packaging/anomalous_apps.py` & `src/system_mind/packaging/__init__.py`: Created and exported `AnomalousAppsValidator` and `AnomalousAppsAuditResult`.
+  - `tools/detect_anomalous_applications.py` & `tools/README.md`: Created executable CLI auditor/inspector (`chmod +x`) supporting `--audit`, `--mock`, `--inspect-dir`, and `--json`.
+  - `tests/test_renamed_unsigned_partial_apps.py`: Added 8 regression and scenario tests verifying renamed bundle deltas & DB persistence, spoofed `com.apple.*` ownership fail-safe, unsigned/adhoc/broken-seal codesign handling, non-blocking deviations & Day 107 privacy purge on unsigned apps, partial/staging bundles + Mach-O/dependency resilience, `SC-04` privacy & `PermissionError` boundaries, and `AnomalousAppsValidator` + CLI execution.
+  - `docs/DECISION_LOG.md`, `docs/PROJECT_STATE.md`, `docs/BLOCKERS.md`, `docs/DAILY_LOG.md`, `.project-state/current_day.json`: Formalized ADR-119 and set Day 108 to `awaiting_review`.
+- **Commands Executed & Real Results:**
+  - `python3 tools/ci_runner.py all`: All 5 CI stages PASSED in 173.03s (`dependency-review`, `lint-and-ast-safety`, `schemas-parity-check`, `database-migrations`, `polyglot-tests`, exit code 0).
+  - `cargo test --workspace`: 100 passed (`3 + 4 + 13 + 80`, exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed (exit code 0).
+  - `python3 tools/test_runner.py --frontend --verbose`: 20 passed, 0 failed in 0.39s (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -q tests/`: 1,178 passed in 144.44s (exit code 0).
+  - `python3 tools/detect_anomalous_applications.py --audit --mock`: Audit Status PASSED across all checks (`Scan Proves Safe: False`), Mock Report (`scanned=3, renamed=1, unsigned=1, partial=1, scan_proves_safe=False`, exit code 0).
+  - `python3 tools/check_secrets.py` & `python3 tools/lint.py --all`: Scanned 1,087 text files cleanly with 0 secret leaks or AST violations (exit code 0).
+- **Security & Platform Limitations:**
+  - Static-only inspection (`SC-01` / `NG-04`): Never executes untrusted/unsigned/partial binaries; zero ambient shell execution.
+  - Component Ownership Sovereignty (`SC-02`): Spoofed `com.apple.*` bundles outside `/System/` fail safe to `USER_MANAGED` (`is_excluded_from_autonomous_updates = True`).
+  - Universal `Scan != Safe` (`SC-03`): Unsigned, adhoc, broken-seal, and intact bundles always enforce `scan_proves_safe = False`.
+  - Non-Surveillance Privacy Boundary (`SC-04`): Personal folders and personal document paths are strictly rejected by `validate_usage_path_boundary`.
+  - Platform / Bundler Limits: Non-macOS targets degrade honestly without fabricating local `.app` results; Vite/TypeScript bundle build (`tsc && vite build`) remains unrun without `apps/desktop/node_modules`.
+- **Status:** Awaiting human review before advancing tracker to Day 109.
+
+## Day 108 - Human reviewed complete
+
+- Reviewed summary: Harden renamed, unsigned, spoofed, and partially installed bundle handling in GuiAppInventoryCollector and ApplicationAnomalyInspector, add fail-safe SC-02 spoof guard, honest UNSIGNED defaults, delta tracking for install_path/display_name/install_completeness, AnomalousAppsValidator, CLI auditor, 1300 passed tests (1178 Python + 102 Rust + 20 TypeScript), and ADR-119
+- Test evidence: python3 tools/ci_runner.py all (passed in 159.56s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend --verbose (20 passed in 0.62s) && PYTHONPATH=src python3 -m pytest -q tests/ (1178 passed in 169.95s) && python3 tools/detect_anomalous_applications.py --audit --mock (passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-26T10:30:06+05:30
+
+## Day 109 — 2026-11-26 (Awaiting Human Review)
+- **Objective:** Test application ownership classification and user-app exclusions. Understand installed applications, ownership, publishers, dependencies, permissions and observed behaviour without invasive user surveillance.
+- **Phase:** Application context intelligence (Days 091-110)
+- **Branch:** `develop`
+- **Changed / Created Files:**
+  - `docs/design/DAY_109_OWNERSHIP_CLASSIFICATION_AND_EXCLUSIONS.md`: Architectural design specification defining `INV-OWN-01` through `INV-OWN-05`, hardened gaps across `classifier.py`, `exclusion.py`, `gui_inventory.py`, `profile.py`, and `updates/validator.py`, plus I/O, error, permission, and platform fallback table.
+  - `src/system_mind/applications/classifier.py`: Added `normalize_path()` collapsing `.`/`..` segments, removed bare `"/system/"` prefix matching, explicitly excluded `/System/Volumes/Data/` & `/System/Volumes/VM/` from `SYSTEM_CORE_PREFIXES`, kept immutable `/System/Applications/`, `/System/Library/`, `/System/Cryptexes/`, `/System/Volumes/Preboot/Cryptexes/`, and added developer toolchain coverage (`/.cargo/`, `/.rustup/`, `/.pyenv/`, `/.nvm/`, `/.conda/`, `/.npm/`).
+  - `src/system_mind/applications/exclusion.py` & `src/system_mind/applications/__init__.py`: Added `OwnershipExclusionAuditSummary` and `evaluate_profiles_batch()` (`scan_proves_safe=False`); hardened `UserAppExclusionEnforcer.evaluate_profile()` with `EXCL-RULE-06` (`VENDOR_MANAGED` excluded) and `EXCL-RULE-07` (blocks spoofed `SYSTEM_MANAGED` claims on non-core paths or `is_excluded_from_autonomous_updates=True`); hardened `evaluate_action_exclusion()` to require `user_approved=True` for `VENDOR_MANAGED` as well as `USER_MANAGED` while catching `SYSTEM_MANAGED` spoofing.
+  - `src/system_mind/applications/gui_inventory.py`: Normalized path traversal segments inside `classify_ownership_and_category()` and aligned immutable `/System/Cryptexes/` & `/System/Volumes/Preboot/Cryptexes/` prefixes.
+  - `src/system_mind/applications/profile.py`: Updated `record_ownership_transition()` SQL to set `is_excluded_from_autonomous_updates = 1` for both `USER_MANAGED` and `VENDOR_MANAGED` transitions.
+  - `src/system_mind/updates/validator.py`: Hardened `SystemUpdatePolicyValidator.validate_proposal()` to reject tier/ownership mismatches, block autonomous execution for `USER_MANAGED`/`VENDOR_MANAGED` ownership, and reject unapproved proposals targeting non-system `target_components` paths (`SC-02`).
+  - `src/system_mind/packaging/ownership_exclusions.py` & `src/system_mind/packaging/__init__.py`: Created and exported `OwnershipExclusionsValidator` and `OwnershipExclusionsAuditResult`.
+  - `tools/detect_ownership_exclusions.py` & `tools/README.md`: Created executable CLI auditor (`chmod +x`) supporting `--audit`, `--mock`, `--classify-path`, and `--json`.
+  - `tests/test_ownership_classification_and_exclusions.py`: Added 27 tests (20 parameterized cross-platform/APFS/traversal cases + 7 unit/integration/security/CLI tests) verifying tripartite path rules, `VENDOR_MANAGED` & spoofed profile exclusions, `ActionContract` guards, GUI/CLI/update validator consistency, DB ownership transitions & Profile API privacy purge, and CLI subprocess execution.
+  - `docs/DECISION_LOG.md`, `docs/PROJECT_STATE.md`, `docs/BLOCKERS.md`, `docs/DAILY_LOG.md`, `.project-state/current_day.json`: Formalized ADR-120 and set Day 109 to `awaiting_review`.
+- **Commands Executed & Real Results:**
+  - `python3 tools/ci_runner.py all`: All 5 CI stages PASSED in 189.76s (exit code 0).
+  - `cargo test --workspace`: 100 passed (`3 + 4 + 13 + 80`, exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed (exit code 0).
+  - `python3 tools/test_runner.py --frontend --verbose`: 20 passed, 0 failed (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -q tests/`: 1,205 passed in 158.48s (exit code 0).
+  - `python3 tools/detect_ownership_exclusions.py --audit --mock`: Audit Status PASSED (`Scan Proves Safe: False`), Mock Matrix (`total=5, excluded=4, system_eligible=1, scan_proves_safe=False`, exit code 0).
+  - `python3 tools/check_secrets.py` & `python3 tools/lint.py --all`: Scanned 1,091 text files cleanly with 0 secret leaks or AST violations (exit code 0).
+- **Security & Platform Limitations:**
+  - Static path/contract enforcement (`SC-01`): Zero ambient shell execution, zero binary execution, and zero privileged OS changes.
+  - Component Ownership Sovereignty (`SC-02`): APFS writable data mounts, traversal paths, third-party apps, `VENDOR_MANAGED` suites, project dependencies, and developer toolchains fail safe to excluded; update tier spoofing is blocked.
+  - Universal `Scan != Safe` (`SC-03`): Exclusion status governs update authority only (`scan_proves_safe = False`).
+  - Platform / Bundler Limits: Windows/Linux/macOS prefixes share pure-Python rules with fail-safe `USER_MANAGED` fallback; Vite/TypeScript bundle build (`tsc && vite build`) remains unrun without `apps/desktop/node_modules`.
+- **Status:** Awaiting human review before advancing tracker to Day 110.
+
+## Day 109 - Human reviewed complete
+
+- Reviewed summary: Harden tripartite ownership classification and user/vendor exclusions against APFS Data volume mounts, path traversal, VENDOR_MANAGED fall-through, spoofed SYSTEM_MANAGED profiles, and update-tier mismatches across classifier, exclusion enforcer, GUI collector, profile engine, and update policy validator with OwnershipExclusionsValidator, CLI auditor, 1327 passed tests (1205 Python + 102 Rust + 20 TypeScript), and ADR-120
+- Test evidence: python3 tools/ci_runner.py all (passed in 179.08s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend --verbose (20 passed in 0.66s) && PYTHONPATH=src python3 -m pytest -q tests/ (1205 passed in 162.01s) && python3 tools/detect_ownership_exclusions.py --audit --mock (passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-26T11:01:54+05:30
+
+## Day 110 — 2026-11-26 (Awaiting Human Review)
+- **Objective:** Release the first application context intelligence milestone. Understand installed applications, ownership, publishers, dependencies, permissions and observed behaviour without invasive user surveillance.
+- **Phase:** Application context intelligence (Days 091-110) — Milestone 6 Release
+- **Branch:** `develop`
+- **Changed / Created Files:**
+  - `docs/design/DAY_110_APPLICATION_CONTEXT_INTELLIGENCE_RELEASE_MILESTONE.md`: Architectural design specification synthesizing Days 091–110, coordinator & packaging validator architecture, `INV-REL6-01`–`INV-REL6-05`, and explicit I/O, permission, error, and clean-host platform matrix.
+  - `docs/records/APPLICATION_CONTEXT_INTELLIGENCE_MILESTONE_6_REPORT.md`: Authoritative Milestone 6 certification report inventorying Days 091–110, migrations `0025`–`0037`, safety constraints `SC-01`–`SC-05`, platform compatibility, and clean-host bundler disclosure.
+  - `src/system_mind/applications/milestone_release.py` & `src/system_mind/applications/__init__.py`: Created and exported `ApplicationContextMilestoneCoordinator`, `ApplicationContextCoordinatorConfig`, `ApplicationContextStatusSummary`, and `ApplicationContextMilestoneReport` composing migrations `0001`–`0037`, `ApplicationProfileDetailApi`, `UserAppExclusionEnforcer`, and `UsagePrivacyController` (`scan_proves_safe = False`).
+  - `src/system_mind/packaging/application_context_release.py` & `src/system_mind/packaging/__init__.py`: Created and exported `ApplicationContextReleaseValidator` and `ApplicationContextReleaseAuditResult` auditing 21 domain modules (`SC-01` AST safety), 13 reversible migrations (`0025`–`0037`), 20 packaging validators, 20 design notes, 20 CLIs, desktop UI files, release report, and `SC-02`/`SC-03`/`SC-04` charter invariants.
+  - `tools/run_application_context_milestone.py` & `tools/README.md`: Created executable Milestone 6 release CLI (`chmod +x`) supporting `--audit-milestone`, `--seed-mock`, `--in-memory`, `--db-path`, `--markdown`, `--json`, and `--output`.
+  - `tests/test_application_context_milestone_release.py`: Added 4 integration/contract/CLI tests covering `SC-03` config/status enforcement, coordinator migration/seeding/privacy-purge/`SC-02` report certification, full packaging audit (`21/21` modules, `13/13` migrations, `20/20` validators/notes/CLIs), and subprocess CLI execution.
+  - `docs/DECISION_LOG.md`, `docs/PROJECT_STATE.md`, `docs/BLOCKERS.md`, `docs/DAILY_LOG.md`, `.project-state/current_day.json`: Formalized ADR-121 and set Day 110 to `awaiting_review`.
+- **Commands Executed & Real Results:**
+  - `python3 tools/ci_runner.py all`: All 5 CI stages PASSED in 189.64s (exit code 0).
+  - `cargo test --workspace`: 100 passed (`3 + 4 + 13 + 80`, exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed (exit code 0).
+  - `python3 tools/test_runner.py --frontend --verbose`: 20 passed, 0 failed (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -q tests/`: 1,209 passed in 145.90s (exit code 0).
+  - `python3 tools/run_application_context_milestone.py --audit-milestone`: Audit Status PASSED (`21/21` modules, `13/13` migrations, `20/20` validators, `20/20` design notes, `20/20` CLIs, AST `SC-01` PASSED, `Scan != Safe: False`, exit code 0).
+  - `python3 tools/run_application_context_milestone.py --seed-mock --in-memory`: `M6 Migrations: 13 / 13 (Total DB: 37)`, `Profiles: 3 (SYSTEM=1, VENDOR=1, USER=1)`, `Excluded Updates: 2`, `SQLite Integrity: PASS`, `Scan != Safe (SC-03): ENFORCED (scan_proves_safe = False)` (exit code 0).
+  - `python3 tools/check_secrets.py` & `python3 tools/lint.py --all`: Scanned 1,097 text files cleanly with 0 secret leaks or AST violations (exit code 0).
+- **Security & Platform Limitations:**
+  - Zero Ambient Shell & Least Privilege (`SC-01` / `SC-05`): All certification & inspection runs unprivileged with zero `shell=True`, zero binary execution, and zero host OS mutations.
+  - Ownership & Privacy Guarantees (`SC-02` / `SC-04`): Mock dataset and audits enforce update exclusions for `USER_MANAGED`/`VENDOR_MANAGED` apps and reject surveillance/personal folders.
+  - Universal `Scan != Safe` (`SC-03`): Structurally enforced across every release coordinator contract, report, and validator.
+  - Platform / Bundler Limits (`AG-05`): Clean host omits `apps/desktop/node_modules`, so `npm run build` (`tsc && vite build`) remains unrun and documented in `docs/BLOCKERS.md` while pure-TypeScript Node 22 tests pass.
+- **Status:** Awaiting human review before advancing tracker to Day 111.
+
+## Day 110 - Human reviewed complete
+
+- Reviewed summary: Release Milestone 6 Application Context Intelligence (Days 091-110) with ApplicationContextMilestoneCoordinator, ApplicationContextReleaseValidator (21 modules, 13 reversible migrations 0025-0037, 20 validators, 20 design notes, 20 CLIs), Certification Report, CLI runner, 1331 passed tests (1209 Python + 102 Rust + 20 TypeScript), and ADR-121
+- Test evidence: python3 tools/ci_runner.py all (passed in 173.07s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend --verbose (20 passed in 0.58s) && PYTHONPATH=src python3 -m pytest -q tests/ (1209 passed in 145.45s) && python3 tools/run_application_context_milestone.py --audit-milestone (passed) && python3 tools/run_application_context_milestone.py --seed-mock --in-memory (passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-26T12:49:15+05:30
+
+## Day 111 — 2026-11-26 (Awaiting Human Review)
+- **Objective:** Define knowledge-source trust levels and ingestion policy. Build trusted knowledge retrieval and a planner that produces typed action plans, not arbitrary shell strings.
+- **Phase:** Knowledge, retrieval and cognitive planning (Days 111-130)
+- **Branch:** `develop`
+- **Changed / Created Files:**
+  - `docs/design/DAY_111_KNOWLEDGE_SOURCE_TRUST_LEVELS_AND_INGESTION_POLICY.md`: Architectural design specification defining `KnowledgeTrustLevel`, `INV-KNOW-01` through `INV-KNOW-05`, anti-self-promotion/SSRF/injection/secret gates, and I/O/error/platform matrix.
+  - `src/system_mind/knowledge/trust_policy.py` & `src/system_mind/knowledge/__init__.py`: Created five-tier trust registry (`OS_SYSTEM_AUTHORITATIVE`, `LOCAL_SYSTEM_MIND_SCHEMA`, `VENDOR_VERIFIED`, `USER_APPROVED_WORKSPACE`, `UNTRUSTED_EXTERNAL`), `KnowledgeIngestionPolicyEngine` (`evaluate_candidate`, `screen_text_content`), `KnowledgeTrustPolicyStore`, normalized path & `file://` URI `SC-04` validation, and immutable `SC-02`/`SC-03` guard fields.
+  - `src/system_mind/database/migrations/0038_knowledge_trust_levels_and_ingestion_policy.sql`: Added reversible migration defining `knowledge_trust_tiers`, `knowledge_ingestion_decisions`, indexes, and `v_knowledge_trust_posture` with `CHECK (scan_proves_safe = 0)` and `CHECK (can_bypass_policy_gate = 0)`.
+  - `src/system_mind/packaging/knowledge_trust_policy.py` & `src/system_mind/packaging/__init__.py`: Created and exported `KnowledgeTrustPolicyValidator` and `KnowledgeTrustPolicyAuditResult`.
+  - `tools/detect_knowledge_trust_policy.py` & `tools/README.md`: Created executable CLI auditor (`chmod +x`) supporting `--audit`, `--mock`, `--evaluate-uri`, and `--json`.
+  - `tests/test_knowledge_trust_policy.py` & `tests/test_application_context_milestone_release.py`: Added 14 tests covering trust-tier charter bounds, verified doc admissions, `SC-04` personal folder/URI & traversal blocks, executable/SSRF/scheme rejections, self-promotion/prompt-injection/secret-redaction defenses, migration `0038` constraints & rollback (`rollback_to(37)`), and CLI execution; updated Milestone 6 total migration check (`>= 37`) for forward compatibility.
+  - `docs/DECISION_LOG.md`, `docs/PROJECT_STATE.md`, `docs/BLOCKERS.md`, `docs/DAILY_LOG.md`, `.project-state/current_day.json`: Formalized ADR-122 and set Day 111 to `awaiting_review`.
+- **Commands Executed & Real Results:**
+  - `python3 tools/ci_runner.py all`: All 5 CI stages PASSED in 178.08s (exit code 0).
+  - `cargo test --workspace`: 100 passed (`3 + 4 + 13 + 80`, exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed (exit code 0).
+  - `python3 tools/test_runner.py --frontend --verbose`: 20 passed, 0 failed (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -q tests/`: 1,223 passed in 160.76s (exit code 0).
+  - `python3 tools/detect_knowledge_trust_policy.py --audit --mock`: Audit Status PASSED (`Migration 0038: PASSED`, `Scan Proves Safe: False`), Mock Matrix (`4 candidates, verdicts=['ALLOW', 'DENY', 'QUARANTINE', 'DENY']`, exit code 0).
+  - `python3 tools/check_secrets.py` & `python3 tools/lint.py --all`: Scanned 1,104 text files cleanly with 0 secret leaks or AST violations (exit code 0).
+- **Security & Platform Limitations:**
+  - Zero Ambient Shell (`SC-01`): Pure Python classification, regex/IP screening, and parameterized SQL without shell calls or binary execution.
+  - Ownership & Policy Segregation (`SC-02`): Retrieved/ingested knowledge cannot bypass deterministic policy gates or authorize user/vendor app updates (`can_bypass_policy_gate = False`).
+  - Universal `Scan != Safe` (`SC-03`): Ingestion verdicts never prove safety (`scan_proves_safe = False`).
+  - Non-Surveillance Perimeter (`SC-04`): Personal folders (`~/Documents`, `~/Desktop`, `~/Downloads`, `~/.ssh`, etc.), `file://` URIs into personal roots, and personal documents are denied.
+  - Platform / Bundler Limits: Pure-Python policy rules behave identically across macOS, Windows, and Linux; `npm run build` (`tsc && vite build`) remains unrun without `apps/desktop/node_modules`.
+- **Status:** Awaiting human review before advancing tracker to Day 112.
+
+## Day 111 - Human reviewed complete
+
+- Reviewed summary: Define five-tier knowledge-source trust levels and deterministic ingestion policy firewall in src/system_mind/knowledge/trust_policy.py with anti-self-promotion, SSRF/TLS/format/size checks, prompt-injection & secret screening, SC-04 path/URI boundary guards, migration 0038, KnowledgeTrustPolicyValidator, CLI auditor, 1345 passed tests (1223 Python + 102 Rust + 20 TypeScript), and ADR-122
+- Test evidence: python3 tools/ci_runner.py all (passed in 168.28s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend --verbose (20 passed in 0.71s) && PYTHONPATH=src python3 -m pytest -q tests/ (1223 passed in 151.34s) && python3 tools/detect_knowledge_trust_policy.py --audit --mock (passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-26T13:46:35+05:30
+
+## Day 112 — 2026-11-26 (Awaiting Human Review)
+- **Task:** Build documentation ingestion with source and version metadata (`ENG-11`).
+- **Design & Governance Decisions:**
+  - Formalized ADR-123 and Day 112 design note (`docs/design/DAY_112_DOCUMENTATION_INGESTION_WITH_SOURCE_AND_VERSION_METADATA.md`).
+  - Implemented `src/system_mind/knowledge/ingestion.py` (exported in `src/system_mind/knowledge/__init__.py`) with `DocumentPlatformScope`, `DocumentIngestionStatus`, `DocumentationSourceMetadata`, `IngestedDocumentRecord`, `DocumentVersionRecord`, `DocumentationIngestionResult`, `DocumentationIngestor`, and `sanitize_html_to_text`.
+  - Pre-flight validates both `metadata.source_uri` and any physical `file_path` via `KnowledgeIngestionPolicyEngine.evaluate_candidate()` *before* file opening, caps reads at `max_document_bytes + 1`, rejects NUL-byte binaries, strips `<script>`/`<style>`/`<iframe>` HTML tags cleanly, screens full body text against prompt injections and secret leaks, deduplicates matching SHA-256 content/version tuples (`DEDUPLICATED`), and records version upgrades with `supersedes_version_id` lineage (`VERSION_UPDATED`).
+  - Created reversible migration `0039` (`src/system_mind/database/migrations/0039_documentation_ingestion_catalog.sql`) defining `knowledge_documents`, `knowledge_document_versions`, covering indexes, `v_knowledge_document_catalog`, and `CHECK` constraints (`scan_proves_safe = 0`, `can_bypass_policy_gate = 0`, `is_executable = 0`).
+  - Added packaging validator (`src/system_mind/packaging/documentation_ingestion.py`), CLI auditor (`tools/detect_documentation_ingestion.py`), and regression test suite (`tests/test_documentation_ingestion.py`).
+- **Verification Executed (Observed Real Output):**
+  - `python3 tools/ci_runner.py all`: All 5 stages PASSED (`dependency-review`, `lint-and-ast-safety`, `schemas-parity-check`, `database-migrations`, `polyglot-tests`) in 177.13s (exit code 0).
+  - `cargo test --workspace`: 100 passed (`3 + 0 + 4 + 13 + 80`, exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed (exit code 0).
+  - `python3 tools/test_runner.py --frontend --verbose`: 20 passed, 0 failed in 0.39s (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -q tests/`: 1,229 passed in 153.07s (exit code 0).
+  - `python3 tools/detect_documentation_ingestion.py --audit --mock`: Audit Status PASSED (`Migration 0039: PASSED`, `Scan Proves Safe: False`), Mock Ingestion (`initial=INGESTED, dup=DEDUPLICATED, upgrade=VERSION_UPDATED, versions=2, scan_proves_safe=False`, exit code 0).
+  - `python3 tools/check_secrets.py` & `python3 tools/lint.py --all`: Scanned 1,110 text files cleanly with 0 secret leaks or AST violations (exit code 0).
+- **Security & Platform Limitations:**
+  - Zero Ambient Shell (`SC-01`): Pure Python parsing, sanitization, hashing, and parameterized SQLite queries without shell calls or executable execution.
+  - Ownership & Policy Segregation (`SC-02`): Ingested documentation cannot bypass deterministic policy gates or authorize user/vendor app mutations (`can_bypass_policy_gate = False`, `is_executable = False`).
+  - Universal `Scan != Safe` (`SC-03`): Ingestion and sanitization never prove safety (`scan_proves_safe = False`).
+  - Non-Surveillance Perimeter (`SC-04`): Personal folders (`~/Documents`, `~/Desktop`, `~/Downloads`, `~/.ssh`, etc.) and personal documents are denied pre-read via `KnowledgeIngestionPolicyEngine`.
+  - Platform / Bundler Limits: Pure-Python ingestion logic behaves uniformly across macOS, Windows, and Linux; `npm run build` (`tsc && vite build`) remains unrun without `apps/desktop/node_modules`.
+- **Status:** Awaiting human review before advancing tracker to Day 113.
+
+## Day 112 - Human reviewed complete
+
+- Reviewed summary: Build documentation ingestion pipeline with source and version metadata in src/system_mind/knowledge/ingestion.py (pre-read KnowledgeIngestionPolicyEngine boundary, bounded reads, NUL-byte rejection, sanitize_html_to_text HTML stripping, full-body injection & secret screening, SHA-256 deduplication and supersedes_version_id upgrade lineage), migration 0039, DocumentationIngestionValidator, CLI auditor, 1351 passed tests (1229 Python + 102 Rust + 20 TypeScript), and ADR-123
+- Test evidence: python3 tools/ci_runner.py all (passed in 181.62s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend --verbose (20 passed in 0.66s) && PYTHONPATH=src python3 -m pytest -q tests/ (1229 passed in 155.54s) && python3 tools/detect_documentation_ingestion.py --audit --mock (passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-26T17:00:46+05:30
+
+## Day 113 — 2026-11-26 (Awaiting Human Review)
+- **Task:** Create OS documentation connector interfaces (`ENG-11`).
+- **Design & Governance Decisions:**
+  - Formalized ADR-124 and Day 113 design note (`docs/design/DAY_113_OS_DOCUMENTATION_CONNECTOR_INTERFACES.md`).
+  - Implemented `src/system_mind/knowledge/os_connectors.py` (exported in `src/system_mind/knowledge/__init__.py`) with `OSDocumentationConnector` ABC, `OSDocumentationConnectorRegistry`, `OSConnectorStore`, `MacOSDocumentationConnector`, `WindowsDocumentationConnector`, `UbuntuDocumentationConnector`, `NixOSDocumentationConnector`, `OSConnectorCapabilityReport`, `OSConnectorDiscoveryResult`, `OSDocFetchOutcome`, `OSConnectorSyncSummary`, `OSConnectorErrorCode`, and `OSDocFetchStatus`.
+  - Routes all discovered sources strictly through Day 112's `DocumentationIngestor` and Day 111's `KnowledgeIngestionPolicyEngine`; enforces `SC-04` personal folder blocks pre-read, honest host mismatch (`UNSUPPORTED_HOST`) / missing root (`ROOT_NOT_FOUND`) / permission error (`PERMISSION_DENIED`) / mock simulation (`MOCK_ONLY`) reporting, bounded reads without ambient shell (`SC-01`), and binary/executable exclusion (`NG-04`).
+  - Created reversible migration `0040` (`src/system_mind/database/migrations/0040_os_documentation_connectors.sql`) defining `os_documentation_connectors`, `os_documentation_sync_runs`, indexes, `v_os_documentation_connector_status`, and `CHECK` constraints (`scan_proves_safe = 0`, `can_bypass_policy_gate = 0`, `can_execute_untrusted = 0`).
+  - Added packaging validator (`src/system_mind/packaging/os_documentation_connectors.py`), CLI auditor (`tools/detect_os_documentation_connectors.py`), and regression test suite (`tests/test_os_documentation_connectors.py`).
+- **Verification Executed (Observed Real Output):**
+  - `python3 tools/ci_runner.py all`: All 5 stages PASSED (`dependency-review`, `lint-and-ast-safety`, `schemas-parity-check`, `database-migrations`, `polyglot-tests`) in 207.86s (exit code 0).
+  - `cargo test --workspace`: 100 passed (`3 + 0 + 4 + 13 + 80`, exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed (exit code 0).
+  - `python3 tools/test_runner.py --frontend --verbose`: 20 passed, 0 failed in 0.43s (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -q tests/`: 1,235 passed in 157.72s (exit code 0).
+  - `python3 tools/detect_os_documentation_connectors.py --audit --mock`: Audit Status PASSED (`Migration 0040: PASSED`, `Scan Proves Safe: False`), Mock OS Connectors (`count=4, total_ingested=5, view_rows=4, scan_proves_safe=False`, exit code 0).
+  - `python3 tools/check_secrets.py` & `python3 tools/lint.py --all`: Scanned 1,116 text files cleanly with 0 secret leaks or AST violations (exit code 0).
+- **Security & Platform Limitations:**
+  - Zero Ambient Shell (`SC-01`): Pure Python directory discovery, bounded reads, and parameterized SQLite persistence without spawning shell tools (`man`, `apropos`, `powershell`, `curl`).
+  - Ownership & Policy Segregation (`SC-02`): Connector records cannot bypass policy gates or execute untrusted payloads (`can_bypass_policy_gate = False`, `can_execute_untrusted = False`).
+  - Universal `Scan != Safe` (`SC-03`): Probing, discovery, fetch, and sync outcomes enforce `scan_proves_safe = False`.
+  - Non-Surveillance Perimeter (`SC-04`): Personal folders (`~/Documents`, `~/Desktop`, `~/Downloads`, `~/.ssh`) are rejected pre-read with `PRIVACY_BOUNDARY_BLOCKED`.
+  - Platform / Bundler Limits: Windows, Ubuntu, and NixOS connectors report `UNSUPPORTED` cleanly on a macOS host unless running explicit `MOCK_ONLY` fixtures or controlled local overrides; `npm run build` (`tsc && vite build`) remains unrun without `apps/desktop/node_modules`.
+- **Status:** Awaiting human review before advancing tracker to Day 114.
+
+## Day 113 - Human reviewed complete
+
+- Reviewed summary: Create OS documentation connector interfaces and platform-segregated read-only/mock adapters in src/system_mind/knowledge/os_connectors.py (OSDocumentationConnector ABC, OSDocumentationConnectorRegistry, OSConnectorStore, macOS/Windows/Ubuntu/NixOS connectors routed through DocumentationIngestor and KnowledgeIngestionPolicyEngine, SC-04 pre-read privacy perimeter, bounded non-shell passive reads, UNSUPPORTED/PARTIAL/MOCK_ONLY parity), migration 0040, OsDocumentationConnectorsValidator, CLI auditor, 1357 passed tests (1235 Python + 102 Rust + 20 TypeScript), and ADR-124
+- Test evidence: python3 tools/ci_runner.py all (passed in 175.33s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend --verbose (20 passed in 0.62s) && PYTHONPATH=src python3 -m pytest -q tests/ (1235 passed in 155.56s) && python3 tools/detect_os_documentation_connectors.py --audit --mock (passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-26T17:20:50+05:30
+
+## Day 114 — 2026-11-26 (Awaiting Human Review)
+- **Task:** Create hardware and vendor documentation source registry (`ENG-11`).
+- **Design & Governance Decisions:**
+  - Formalized ADR-125 and Day 114 design note (`docs/design/DAY_114_HARDWARE_AND_VENDOR_DOCUMENTATION_SOURCE_REGISTRY.md`).
+  - Implemented `src/system_mind/knowledge/hardware_vendor_registry.py` (exported in `src/system_mind/knowledge/__init__.py`) with `HardwareSubsystem`, `HardwareArchScope`, `VendorDocAvailabilityStatus`, `HardwareVendorSourceSpec`, `HardwareVendorLookupResult`, `HardwareVendorSyncSummary`, `HardwareVendorRegistryStore`, `HardwareVendorDocRegistry`, `EXTENDED_HARDWARE_VENDOR_DOMAINS`, and `detect_host_arch_scope()`.
+  - Enforces `NG-01`/`NG-04` (`is_autonomous_flashing_allowed = False`, `can_execute_firmware = False`, blocking firmware/executable extensions `.efi`, `.rom`, `.cap`, `.fd`, `.bios`, `.fw`, `.cab`, `.bin`, `.pkg`, `.exe`, `.sh`), `SC-02` ownership segregation (`VENDOR_MANAGED`/`SYSTEM_MANAGED` only, blocking `USER_MANAGED`), honest `UNSUPPORTED_ARCH` / `UNSUPPORTED_PLATFORM` / `MOCK_ONLY` availability detection, `SC-04` path/URI privacy validation, and mandatory funnel through `DocumentationIngestor` + `KnowledgeIngestionPolicyEngine`.
+  - Created reversible migration `0041` (`src/system_mind/database/migrations/0041_hardware_vendor_documentation_registry.sql`) defining `hardware_vendor_doc_sources`, `hardware_vendor_sync_events`, indexes, `v_hardware_vendor_doc_registry`, and `CHECK` constraints (`is_autonomous_flashing_allowed = 0`, `can_execute_firmware = 0`, `can_bypass_policy_gate = 0`, `scan_proves_safe = 0`).
+  - Added packaging validator (`src/system_mind/packaging/hardware_vendor_registry.py`), CLI auditor (`tools/detect_hardware_vendor_registry.py`), and regression test suite (`tests/test_hardware_vendor_registry.py`).
+- **Verification Executed (Observed Real Output):**
+  - `python3 tools/ci_runner.py all`: All 5 stages PASSED (`dependency-review`, `lint-and-ast-safety`, `schemas-parity-check`, `database-migrations`, `polyglot-tests`) in 207.54s (exit code 0).
+  - `cargo test --workspace`: 100 passed (`3 + 0 + 4 + 13 + 80`, exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed (exit code 0).
+  - `python3 tools/test_runner.py --frontend --verbose`: 20 passed, 0 failed in 0.40s (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -q tests/`: 1,240 passed in 169.51s (exit code 0).
+  - `python3 tools/detect_hardware_vendor_registry.py --audit --mock`: Audit Status PASSED (`Migration 0041: PASSED`, `Scan Proves Safe: False`), Mock HW/Vendor Registry (`registered=6, ingested=6, view_rows=6, flashing_allowed=False, scan_proves_safe=False`, exit code 0).
+  - `python3 tools/check_secrets.py` & `python3 tools/lint.py --all`: Scanned 1,122 text files cleanly with 0 secret leaks or AST violations (exit code 0).
+- **Security & Platform Limitations:**
+  - Zero Ambient Shell & Zero Firmware Flashing (`SC-01` / `NG-01` / `NG-04`): Pure Python catalog, validation, and parameterized SQLite persistence; hardware vendor documentation is strictly passive reference text.
+  - Ownership & Policy Segregation (`SC-02`): Registry excludes `USER_MANAGED` components and enforces `can_bypass_policy_gate = False`.
+  - Universal `Scan != Safe` (`SC-03`): All dataclasses, tables, views, and sync outputs enforce `scan_proves_safe = False`.
+  - Non-Surveillance Perimeter (`SC-04`): Personal folders and local user documents are rejected prior to registration/sync.
+  - Platform / Bundler Limits: Hardware specs target explicit `ARM64_APPLE_SILICON`, `X86_64`, and `CROSS_ARCH` profiles, honestly reporting `UNSUPPORTED_ARCH` / `UNSUPPORTED_PLATFORM` when mismatched; `npm run build` (`tsc && vite build`) remains unrun without `apps/desktop/node_modules`.
+- **Status:** Awaiting human review before advancing tracker to Day 115.
+
+## Day 114 - Human reviewed complete
+
+- Reviewed summary: Create hardware and vendor documentation source registry in src/system_mind/knowledge/hardware_vendor_registry.py (HardwareVendorDocRegistry, HardwareVendorRegistryStore, HardwareVendorSourceSpec with NG-01 no-firmware-flash & SC-02 ownership segregation, ISA/platform UNSUPPORTED_ARCH/UNSUPPORTED_PLATFORM honesty, EXTENDED_HARDWARE_VENDOR_DOMAINS opt-in allowlisting with rogue-domain quarantine, and DocumentationIngestor funnel), migration 0041, HardwareVendorRegistryValidator, CLI auditor, 1362 passed tests (1240 Python + 102 Rust + 20 TypeScript), and ADR-125
+- Test evidence: python3 tools/ci_runner.py all (passed in 178.55s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend --verbose (20 passed in 0.62s) && PYTHONPATH=src python3 -m pytest -q tests/ (1240 passed in 159.87s) && python3 tools/detect_hardware_vendor_registry.py --audit --mock (passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-26T18:10:11+05:30
+
+## Day 115 — 2026-11-26 (Awaiting Human Review)
+- **Task:** Create software and developer documentation source registry (`ENG-11`).
+- **Design & Governance Decisions:**
+  - Formalized ADR-126 and Day 115 design note (`docs/design/DAY_115_SOFTWARE_AND_DEVELOPER_DOCUMENTATION_SOURCE_REGISTRY.md`).
+  - Implemented `src/system_mind/knowledge/software_developer_registry.py` (exported in `src/system_mind/knowledge/__init__.py`) with `DeveloperEcosystem`, `SoftwareDocCategory`, `SoftwareDeveloperSourceSpec`, `SoftwareDeveloperSyncSummary`, `SoftwareDeveloperRegistryStore`, `SoftwareDeveloperDocRegistry`, and `EXTENDED_SOFTWARE_DEVELOPER_DOMAINS`.
+  - Enforces `SC-02` autonomous-update exclusion (`is_excluded_from_autonomous_updates = True` required on all `USER_MANAGED` and `VENDOR_MANAGED` developer tools), `can_install_or_modify_packages = False`, `can_execute_samples = False` (`SC-01`/`NG-04`), explicit-consent local workspace doc registration (`register_workspace_doc()`), `SC-04` personal folder & `.env`/dotfile/script rejection (`_check_prohibited_name_or_ext()`), and mandatory routing through `DocumentationIngestor` + `KnowledgeIngestionPolicyEngine`.
+  - Created reversible migration `0042` (`src/system_mind/database/migrations/0042_software_developer_documentation_registry.sql`) defining `software_developer_doc_sources`, `software_developer_sync_events`, indexes, `v_software_developer_doc_registry`, and `CHECK` constraints (`is_excluded_from_autonomous_updates`, `can_install_or_modify_packages = 0`, `can_execute_samples = 0`, `can_bypass_policy_gate = 0`, `scan_proves_safe = 0`).
+  - Added packaging validator (`src/system_mind/packaging/software_developer_registry.py`), CLI auditor (`tools/detect_software_developer_registry.py`), and regression test suite (`tests/test_software_developer_registry.py`).
+- **Verification Executed (Observed Real Output):**
+  - `python3 tools/ci_runner.py all`: All 5 stages PASSED (`dependency-review`, `lint-and-ast-safety`, `schemas-parity-check`, `database-migrations`, `polyglot-tests`) in 188.48s (exit code 0).
+  - `cargo test --workspace`: 100 passed (`3 + 0 + 4 + 13 + 80`, exit code 0).
+  - `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`: 2 passed (exit code 0).
+  - `python3 tools/test_runner.py --frontend --verbose`: 20 passed, 0 failed in 0.37s (exit code 0).
+  - `PYTHONPATH=src python3 -m pytest -q tests/`: 1,245 passed in 164.46s (exit code 0).
+  - `python3 tools/detect_software_developer_registry.py --audit --mock`: Audit Status PASSED (`Migration 0042: PASSED`, `Scan Proves Safe: False`), Mock SW/Dev Registry (`registered=6, ingested=6, view_rows=6, pkg_mutate=False, scan_proves_safe=False`, exit code 0).
+  - `python3 tools/check_secrets.py` & `python3 tools/lint.py --all`: Scanned 1,128 text files cleanly with 0 secret leaks or AST violations (exit code 0).
+- **Security & Platform Limitations:**
+  - Zero Package Modification / Zero Execution (`SC-01` / `SC-02` / `NG-04`): Pure Python catalog, validation, and parameterized SQLite persistence; code snippets inside docs cannot execute and user developer runtimes/dependencies remain strictly outside automatic system updates.
+  - Universal `Scan != Safe` (`SC-03`): All dataclasses, tables, views, and sync outputs enforce `scan_proves_safe = False`.
+  - Non-Surveillance & Consent Perimeter (`SC-04`): Workspace docs require explicit consent and non-personal paths, blocking `.env*`/credential dotfiles and private directories pre-registration.
+  - Platform / Bundler Limits: Pure-Python registry runs uniformly across macOS, Windows, and Linux; `npm run build` (`tsc && vite build`) remains unrun without `apps/desktop/node_modules`.
+- **Status:** Awaiting human review before advancing tracker to Day 116.
+
+## Day 115 - Human reviewed complete
+
+- Reviewed summary: Create software and developer documentation source registry in src/system_mind/knowledge/software_developer_registry.py (SoftwareDeveloperDocRegistry, SoftwareDeveloperRegistryStore, SoftwareDeveloperSourceSpec with SC-02 USER_MANAGED/VENDOR_MANAGED update exclusions, can_install_or_modify_packages=False, can_execute_samples=False, explicit-consent workspace docs, SC-04 personal-path & .env dotfile blocks, and DocumentationIngestor funnel), migration 0042, SoftwareDeveloperRegistryValidator, CLI auditor, 1367 passed tests (1245 Python + 102 Rust + 20 TypeScript), and ADR-126
+- Test evidence: python3 tools/ci_runner.py all (passed in 227.74s) && cargo test --workspace (100 passed) && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml (2 passed) && python3 tools/test_runner.py --frontend --verbose (20 passed in 0.65s) && PYTHONPATH=src python3 -m pytest -q tests/ (1245 passed in 164.44s) && python3 tools/detect_software_developer_registry.py --audit --mock (passed) && python3 tools/check_secrets.py (passed) && python3 tools/lint.py --all (passed)
+- Review timestamp: 2026-11-26T18:51:26+05:30

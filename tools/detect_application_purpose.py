@@ -218,7 +218,7 @@ def main() -> int:
         if cur.fetchone()[0] == 0:
             mock_pairs = classifier.generate_mock_profiles_and_classifications()
             for prof, cls in mock_pairs:
-                engine.register_profile(prof)
+                engine.save_profile(prof)
                 classifier.save_classification(engine._conn, cls)
 
         classifications = classifier.list_classifications(engine._conn, primary_purpose=filter_cat)

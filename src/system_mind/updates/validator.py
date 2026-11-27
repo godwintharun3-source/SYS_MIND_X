@@ -30,12 +30,36 @@ class SystemUpdatePolicyValidator:
 
         spec = SystemUpdateTaxonomyRegistry.get_tier_spec(proposal.tier)
 
-        # 1. Autonomous Scope Invariant (Invariant 1)
-        if is_autonomous_caller and not spec.autonomous_eligible:
+        # 1. Autonomous Scope & Ownership Consistency Invariants (Invariant 1 / SC-02)
+        if proposal.ownership != spec.ownership:
             violations.append(
-                f"Autonomous Scope Violation: Tier '{proposal.tier.value}' ({spec.display_name}) is strictly "
-                f"excluded from autonomous unattended execution."
+                f"Ownership Tier Mismatch (SC-02): Proposal '{proposal.update_id}' claims ownership "
+                f"'{proposal.ownership.value}' incompatible with tier '{proposal.tier.value}' "
+                f"(expected '{spec.ownership.value}')."
             )
+
+        if is_autonomous_caller and (
+            not spec.autonomous_eligible
+            or proposal.ownership in (ComponentOwnership.USER_MANAGED, ComponentOwnership.VENDOR_MANAGED)
+        ):
+            violations.append(
+                f"Autonomous Scope Violation: Tier '{proposal.tier.value}' ({spec.display_name}) with ownership "
+                f"'{proposal.ownership.value}' is strictly excluded from autonomous unattended execution."
+            )
+
+        if proposal.target_components:
+            from system_mind.applications.classifier import ApplicationOwnershipClassifier
+
+            for target in proposal.target_components:
+                if any(sep in target for sep in ("/", "\\", "~")):
+                    classified = ApplicationOwnershipClassifier.classify_path(target)
+                    if classified.ownership != ComponentOwnership.SYSTEM_MANAGED and (
+                        is_autonomous_caller or not preconditions.user_approved
+                    ):
+                        violations.append(
+                            f"User-App Target Exclusion (SC-02): Target component '{target}' is classified as "
+                            f"{classified.ownership.value} and requires explicit human consent."
+                        )
 
         # 2. Cryptographic Vendor Signature Check (Invariant 4)
         if not proposal.package_signature_valid:

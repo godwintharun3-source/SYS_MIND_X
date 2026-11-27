@@ -223,6 +223,16 @@ class ApplicationProfile:
             object.__setattr__(self, "category", derived)
 
     @property
+    def profile_urn(self) -> str:
+        """Return default canonical profile URN for this application."""
+        return f"urn:system_mind:app:default:{self.app_id}"
+
+    @property
+    def is_user_managed_protected(self) -> bool:
+        """Evaluate if application is user-managed protected under SC-02."""
+        return self.ownership in (ComponentOwnership.USER_MANAGED, ComponentOwnership.VENDOR_MANAGED)
+
+    @property
     def effective_category(self) -> AppProfileCategory:
         """Return the effective AppProfileCategory."""
         if self.category is not None:
